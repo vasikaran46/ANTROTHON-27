@@ -14,7 +14,7 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 # Base URL for static assets (logos hosted on Vercel)
-SITE_URL = "https://antrothon-27.vercel.app"
+SITE_URL = "https://antrothon.vercel.app"
 
 
 def _build_html_body(leader_name: str, team_code: str, team_name: str, track: str) -> str:
