@@ -730,7 +730,7 @@
           <span class="faq-icon">&#9660;</span>
         </button>
         <div class="faq-content">
-          Stage 1: When your team applies, you pay an initial registration fee of <strong>&#8377;{{ settings.REGISTRATION_FEE_INR }} per team</strong> via UPI QR code or online payment.<br>
+          Stage 1: When your team applies, you pay an initial registration fee of <strong>&#8377;{{ settings.REGISTRATION_FEE_INR }} per team</strong> {% if settings.PAYMENT_MODE == 'bank_transfer' %}via Bank Account Transfer (NEFT / IMPS / UPI){% else %}via UPI QR code or online payment{% endif %}.<br>
           Stage 2: On 30 December 2026, 45 finalist teams are selected. Only those 45 teams pay the finalist participation fee of <strong>&#8377;350 per head</strong> to attend the on-site 24-hour hackathon.
         </div>
       </div>

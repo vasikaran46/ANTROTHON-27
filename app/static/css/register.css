@@ -419,7 +419,7 @@ textarea.form-control {
   box-sizing: border-box;
 }
 
-/* UPI QR PAYMENT GRID */
+/* UPI QR & BANK TRANSFER PAYMENT GRID */
 .upi-payment-grid {
   display: grid;
   grid-template-columns: 220px 1fr;
@@ -427,8 +427,84 @@ textarea.form-control {
   align-items: start;
 }
 
+.bank-payment-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.95fr) 1.05fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.bank-details-card {
+  background: rgba(8, 10, 14, 0.92);
+  border: 1px solid rgba(255, 208, 0, 0.35);
+  border-radius: 6px;
+  padding: 18px 16px;
+  box-shadow: inset 0 0 24px rgba(255, 208, 0, 0.05);
+}
+
+.bank-details-heading {
+  font-family: var(--font-tactical);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--term-cyan);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 210, 255, 0.2);
+}
+
+.bank-detail-row {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.bank-detail-row:last-of-type {
+  border-bottom: none;
+}
+
+.bank-detail-label {
+  display: block;
+  font-family: var(--font-tactical);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--term-steel);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.bank-detail-value {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+.bank-detail-copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bank-detail-code {
+  background: rgba(255, 208, 0, 0.1);
+  border: 1px solid rgba(255, 208, 0, 0.3);
+  padding: 4px 10px;
+  border-radius: 3px;
+  color: var(--term-red);
+  font-family: var(--font-tactical);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+}
+
 @media (max-width: 768px) {
-  .upi-payment-grid {
+  .upi-payment-grid,
+  .bank-payment-grid {
     grid-template-columns: 1fr !important;
     gap: 20px !important;
   }

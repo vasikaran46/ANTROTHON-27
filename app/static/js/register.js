@@ -359,6 +359,40 @@ async function goToStep(step) {
   window.scrollTo({ top: 140, behavior: 'smooth' });
 }
 
+function isDirectPaymentMode() {
+  const mode = window.APP_CONFIG && window.APP_CONFIG.paymentMode;
+  return mode === 'upi_qr' || mode === 'bank_transfer';
+}
+
+function validateDirectPaymentInputs(onResetButton) {
+  const upiInput = document.getElementById('upi_transaction_id');
+  const upiVal = upiInput ? upiInput.value.trim() : '';
+  const screenshotInput = document.getElementById('payment_screenshot');
+  const screenshotToUpload = selectedScreenshotFile || (screenshotInput && screenshotInput.files ? screenshotInput.files[0] : null);
+
+  if (isDirectPaymentMode()) {
+    const isBank = window.APP_CONFIG && window.APP_CONFIG.paymentMode === 'bank_transfer';
+    if (!upiVal || upiVal.length < 6) {
+      alert(isBank
+        ? 'Please enter your Transaction Reference ID / UTR Number after completing the bank transfer.'
+        : 'Please enter your 12-digit UPI Transaction ID / UTR Number after completing payment.');
+      if (onResetButton) onResetButton();
+      upiInput?.focus();
+      return { valid: false, utr: upiVal, screenshot: screenshotToUpload };
+    }
+    if (!screenshotToUpload) {
+      alert(isBank
+        ? 'Please upload your Payment Screenshot / Receipt to verify your bank transfer.'
+        : 'Please upload your Payment Screenshot (GPay / PhonePe / Paytm receipt) to verify your registration.');
+      if (onResetButton) onResetButton();
+      document.getElementById('screenshot-drop-zone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return { valid: false, utr: upiVal, screenshot: screenshotToUpload };
+    }
+  }
+
+  return { valid: true, utr: upiVal, screenshot: screenshotToUpload };
+}
+
 async function validateCurrentStep(step) {
   if (step === 1) {
     const teamNameInput = document.getElementById('team_name');
@@ -502,21 +536,9 @@ async function validateCurrentStep(step) {
       return false;
     }
   } else if (step === 3) {
-    if (window.APP_CONFIG && window.APP_CONFIG.paymentMode === 'upi_qr') {
-      const upiInput = document.getElementById('upi_transaction_id');
-      const upiVal = upiInput ? upiInput.value.trim() : '';
-      if (!upiVal || upiVal.length < 6) {
-        alert('Please enter your 12-digit UPI Transaction ID / UTR Number after completing payment.');
-        upiInput?.focus();
-        return false;
-      }
-      const screenshotInput = document.getElementById('payment_screenshot');
-      const screenshotToUpload = selectedScreenshotFile || (screenshotInput && screenshotInput.files ? screenshotInput.files[0] : null);
-      if (!screenshotToUpload) {
-        alert('Please upload your Payment Screenshot (GPay / PhonePe / Paytm receipt) to verify your registration.');
-        document.getElementById('screenshot-drop-zone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return false;
-      }
+    const paymentCheck = validateDirectPaymentInputs();
+    if (!paymentCheck.valid) {
+      return false;
     }
   }
   return true;
@@ -802,20 +824,16 @@ async function initiateRegistrationAndPayment() {
   formData.append('members', JSON.stringify(membersList));
   formData.append('preview_mode', window.IS_PREVIEW_MODE ? 'true' : 'false');
 
-  // UPI Transaction ID (for QR code payment)
-  const upiInput = document.getElementById('upi_transaction_id');
-  const upiVal = upiInput ? upiInput.value.trim() : '';
-  if (window.APP_CONFIG && window.APP_CONFIG.paymentMode === 'upi_qr') {
-    if (!upiVal || upiVal.length < 6) {
-      alert('Please enter your 12-digit UPI Transaction ID / UTR Number before submitting.');
-      payBtn.disabled = false;
-      payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
-      upiInput?.focus();
-      return;
-    }
-    formData.append('upi_transaction_id', upiVal);
-  } else if (upiVal) {
-    formData.append('upi_transaction_id', upiVal);
+  // Validate direct payment (Bank Transfer or UPI QR) UTR & screenshot
+  const paymentCheck = validateDirectPaymentInputs(() => {
+    payBtn.disabled = false;
+    payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
+  });
+  if (!paymentCheck.valid) {
+    return;
+  }
+  if (paymentCheck.utr) {
+    formData.append('upi_transaction_id', paymentCheck.utr);
   }
 
   // File upload
@@ -826,19 +844,8 @@ async function initiateRegistrationAndPayment() {
   }
 
   // Payment screenshot upload
-  const screenshotInput = document.getElementById('payment_screenshot');
-  const screenshotToUpload = selectedScreenshotFile || (screenshotInput && screenshotInput.files ? screenshotInput.files[0] : null);
-  if (window.APP_CONFIG && window.APP_CONFIG.paymentMode === 'upi_qr') {
-    if (!screenshotToUpload) {
-      alert('Please attach your Payment Screenshot (GPay / PhonePe / Paytm transaction receipt) to verify your registration.');
-      payBtn.disabled = false;
-      payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
-      document.getElementById('screenshot-drop-zone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-  }
-  if (screenshotToUpload) {
-    formData.append('payment_screenshot', screenshotToUpload);
+  if (paymentCheck.screenshot) {
+    formData.append('payment_screenshot', paymentCheck.screenshot);
   }
 
   try {

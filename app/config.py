@@ -4,9 +4,9 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Load .env file
+# Load .env file (override=True ensures uvicorn reload workers pick up .env edits instead of inheriting stale parent env vars)
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 try:
     IST = ZoneInfo("Asia/Kolkata")
@@ -52,8 +52,13 @@ class Settings:
     GOOGLE_DRIVE_FOLDER_ID: str = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "11SqDrgMl6Am3v5ObghmzkUo_UCotAnYb").strip()
     GOOGLE_DRIVE_PAYMENT_FOLDER_ID: str = os.getenv("GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
 
-    # Payment Mode & Direct UPI Configuration
-    PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "upi_qr").strip().lower()  # "upi_qr" or "razorpay"
+    # Payment Mode, Bank Account & Direct UPI Configuration
+    PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "bank_transfer").strip().lower()  # "bank_transfer", "upi_qr", or "razorpay"
+    BANK_ACCOUNT_NAME: str = os.getenv("BANK_ACCOUNT_NAME", "PATRICIAN COLLEGE EMPOWERMENT CELL").strip()
+    BANK_ACCOUNT_NUMBER: str = os.getenv("BANK_ACCOUNT_NUMBER", "570202010009445").strip()
+    BANK_NAME: str = os.getenv("BANK_NAME", "UNION BANK OF INDIA").strip()
+    BANK_BRANCH: str = os.getenv("BANK_BRANCH", "ST. MICHAEL'S ACADEMY").strip()
+    BANK_IFSC: str = os.getenv("BANK_IFSC", "UBIN0557021").strip()
     UPI_ID: str = os.getenv("UPI_ID", "karanvasi80@okhdfcbank").strip()
     UPI_PAYEE_NAME: str = os.getenv("UPI_PAYEE_NAME", "Vasikaran A").strip()
     UPI_QR_IMAGE: str = os.getenv("UPI_QR_IMAGE", "/static/img/payment_qr.jpg").strip()

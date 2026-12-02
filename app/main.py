@@ -486,8 +486,8 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
 
     upi_transaction_id = str(data.get("upi_transaction_id", "")).strip()
 
-    if settings.PAYMENT_MODE == "upi_qr":
-        # Direct UPI QR Code Payment Mode (College Authorized)
+    if settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
+        # Direct Bank Transfer / UPI QR Code Payment Mode (College Authorized)
         reg = Registration(
             team_code=team_code,
             team_name=team_name,
@@ -512,8 +512,8 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             member_count=total_team_size,
             amount_paid=settings.REGISTRATION_FEE_INR,
             payment_status="paid",
-            payment_mode="upi_qr",
-            razorpay_payment_id=upi_transaction_id or "UPI_VERIFIED",
+            payment_mode=settings.PAYMENT_MODE,
+            razorpay_payment_id=upi_transaction_id or ("BANK_VERIFIED" if settings.PAYMENT_MODE == "bank_transfer" else "UPI_VERIFIED"),
             payment_timestamp=datetime.utcnow(),
             payment_screenshot_filename=payment_screenshot_filename,
             payment_screenshot_url=payment_screenshot_url,
@@ -561,7 +561,7 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         return {
             "success": True,
             "team_code": team_code,
-            "payment_mode": "upi_qr",
+            "payment_mode": settings.PAYMENT_MODE,
             "redirect_url": f"/confirmation/{team_code}"
         }
 

@@ -3,7 +3,7 @@
 {% block title %}Register Team — ANTROTHON'27{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="/static/css/register.css?v=24">
+<link rel="stylesheet" href="/static/css/register.css?v=25">
 {% endblock %}
 
 {% block content %}
@@ -364,18 +364,64 @@
               </div>
             </div>
 
-            <!-- ================= UPI QR CODE PAYMENT BLOCK ================= -->
+            <!-- ================= PAYMENT BLOCK (BANK TRANSFER OR UPI QR) ================= -->
             <div class="hud-panel" style="background:linear-gradient(180deg, rgba(14, 18, 26, 0.98) 0%, rgba(8, 10, 14, 0.98) 100%); border:1px solid var(--term-red); border-radius:4px; padding:24px 20px; margin-bottom:24px; box-shadow:0 0 30px rgba(255, 208, 0, 0.12);">
               <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,208,0,0.25); padding-bottom:10px; margin-bottom:18px; flex-wrap:wrap; gap:8px;">
                 <div style="font-family:var(--font-tactical); font-size:13px; font-weight:700; color:var(--term-red); letter-spacing:0.05em;">
                   // OFFICIAL REGISTRATION FEE PAYMENT (&#8377;{{ settings.REGISTRATION_FEE_INR }})
                 </div>
                 <div class="term-badge term-badge-green" style="font-size:11px;">
-                  SCAN &amp; PAY VIA ANY UPI APP
+                  {% if settings.PAYMENT_MODE == 'bank_transfer' %}NEFT / IMPS / UPI BANK TRANSFER{% else %}SCAN &amp; PAY VIA ANY UPI APP{% endif %}
                 </div>
               </div>
 
-              <div style="display:grid; grid-template-columns:220px 1fr; gap:24px; align-items:start;" class="upi-payment-grid">
+              <div class="{{ 'bank-payment-grid' if settings.PAYMENT_MODE == 'bank_transfer' else 'upi-payment-grid' }}">
+                {% if settings.PAYMENT_MODE == 'bank_transfer' %}
+                <!-- Bank Account Transfer Card -->
+                <div class="bank-details-card">
+                  <div class="bank-details-heading">// OFFICIAL BANK ACCOUNT DETAILS</div>
+
+                  <div class="bank-detail-row">
+                    <span class="bank-detail-label">Account Name</span>
+                    <div class="bank-detail-value">{{ settings.BANK_ACCOUNT_NAME }}</div>
+                  </div>
+
+                  <div class="bank-detail-row">
+                    <span class="bank-detail-label">Account Number</span>
+                    <div class="bank-detail-copy-row">
+                      <code class="bank-detail-code" id="bank-acc-no">{{ settings.BANK_ACCOUNT_NUMBER }}</code>
+                      <button type="button" class="btn-cyber-outline" onclick="copyPaymentValue('{{ settings.BANK_ACCOUNT_NUMBER }}', this)" style="padding:3px 9px; font-size:11px;">
+                        COPY
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="bank-detail-row">
+                    <span class="bank-detail-label">Bank Name</span>
+                    <div class="bank-detail-value">{{ settings.BANK_NAME }}</div>
+                  </div>
+
+                  <div class="bank-detail-row">
+                    <span class="bank-detail-label">Branch</span>
+                    <div class="bank-detail-value">{{ settings.BANK_BRANCH }}</div>
+                  </div>
+
+                  <div class="bank-detail-row">
+                    <span class="bank-detail-label">IFSC Code</span>
+                    <div class="bank-detail-copy-row">
+                      <code class="bank-detail-code" id="bank-ifsc-code">{{ settings.BANK_IFSC }}</code>
+                      <button type="button" class="btn-cyber-outline" onclick="copyPaymentValue('{{ settings.BANK_IFSC }}', this)" style="padding:3px 9px; font-size:11px;">
+                        COPY
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="bank-detail-row">
+                    <span class="bank-detail-label">Payable Fee</span>
+                    <div class="bank-detail-value" style="color:var(--term-green); font-size:16px;">&#8377;{{ settings.REGISTRATION_FEE_INR }}</div>
+                  </div>
+                </div>
+                {% else %}
                 <!-- QR Code Box -->
                 <div style="text-align:center;">
                   <div style="background:#ffffff; padding:10px; border-radius:10px; display:inline-block; box-shadow:0 6px 24px rgba(0,0,0,0.6); margin-bottom:10px;">
@@ -397,28 +443,42 @@
                     </a>
                   </div>
                 </div>
+                {% endif %}
 
                 <!-- Instructions & UTR input -->
                 <div>
                   <div style="font-family:var(--font-tactical); font-size:12px; color:var(--term-steel); margin-bottom:12px; line-height:1.6;">
                     <strong style="color:#ffffff;">PAYMENT INSTRUCTIONS:</strong>
+                    {% if settings.PAYMENT_MODE == 'bank_transfer' %}
+                    <ol style="margin:6px 0 0 16px; padding:0; color:#cbd5e1;">
+                      <li>Open <strong>Google Pay, PhonePe, Paytm, BHIM</strong> (<em>To Bank / Account</em>) or your <strong>NetBanking</strong> app.</li>
+                      <li>Transfer <strong>&#8377;{{ settings.REGISTRATION_FEE_INR }}</strong> to <strong>{{ settings.BANK_ACCOUNT_NAME }}</strong> (A/C: <code>{{ settings.BANK_ACCOUNT_NUMBER }}</code>, IFSC: <code>{{ settings.BANK_IFSC }}</code>).</li>
+                      <li>Copy the <strong>Transaction Reference / UTR Number</strong> from your payment receipt.</li>
+                      <li>Enter the UTR / Reference Number and upload your <strong>Payment Screenshot</strong> below to complete registration.</li>
+                    </ol>
+                    {% else %}
                     <ol style="margin:6px 0 0 16px; padding:0; color:#cbd5e1;">
                       <li>Scan the QR code with <strong>Google Pay, PhonePe, Paytm, BHIM</strong> or any UPI app.</li>
                       <li>Pay the initial team registration fee of <strong>&#8377;{{ settings.REGISTRATION_FEE_INR }}</strong>.</li>
                       <li>Copy the <strong>12-digit UPI Reference / UTR Number</strong> from your payment receipt.</li>
                       <li>Paste the UTR number in the field below to verify and complete registration.</li>
                     </ol>
+                    {% endif %}
                   </div>
 
                   <div class="form-group" style="margin-bottom:16px;">
                     <label class="form-label" for="upi_transaction_id">
-                      12-Digit UPI Transaction ID / UTR Number <span class="required">*</span>
+                      {% if settings.PAYMENT_MODE == 'bank_transfer' %}Transaction Reference ID / UTR Number{% else %}12-Digit UPI Transaction ID / UTR Number{% endif %} <span class="required">*</span>
                     </label>
                     <input type="text" id="upi_transaction_id" class="form-control" 
-                           placeholder="e.g. 412345678901 (12-digit UTR)" required maxlength="35" autocomplete="off"
+                           placeholder="{{ 'e.g. 412345678901 (UTR / IMPS / UPI Ref No.)' if settings.PAYMENT_MODE == 'bank_transfer' else 'e.g. 412345678901 (12-digit UTR)' }}" required maxlength="35" autocomplete="off"
                            style="font-family:var(--font-tactical); font-size:15px; letter-spacing:1px;">
                     <span class="form-hint" style="color:var(--term-cyan);">
+                      {% if settings.PAYMENT_MODE == 'bank_transfer' %}
+                      &#9670; Check your transaction receipt in GPay/PhonePe/NetBanking for the 'UTR' or 'Reference Number'.
+                      {% else %}
                       &#9670; Check transaction details in GPay/PhonePe for 'UPI Transaction ID' or 'Google Transaction ID'.
+                      {% endif %}
                     </span>
                   </div>
 
@@ -450,7 +510,7 @@
                   <div class="hud-panel" style="background:rgba(0, 230, 118, 0.05); border-color:rgba(0, 230, 118, 0.25); padding:10px 14px; border-radius:4px;">
                     <p style="font-size:12px; color:#cbd5e1; line-height:1.5; margin:0;">
                       <strong style="color:var(--term-green);">&#10004; IMMEDIATE TICKET GENERATION:</strong> 
-                      Submitting your UTR logs your team instantly and unlocks the <strong>Official WhatsApp Community</strong> link.
+                      Submitting your UTR / Reference ID logs your team instantly and unlocks the <strong>Official WhatsApp Community</strong> link.
                     </p>
                   </div>
                 </div>
@@ -498,14 +558,18 @@
     registrationFeeInr: {{ settings.REGISTRATION_FEE_INR }},
     paymentMode: "{{ settings.PAYMENT_MODE }}"
   };
-  function copyUpiId() {
-    navigator.clipboard.writeText('{{ settings.UPI_ID }}');
-    const b = document.getElementById('btn-copy-upi');
-    if (b) {
-      b.textContent = 'COPIED!';
-      setTimeout(() => { b.textContent = 'COPY'; }, 2500);
+  function copyPaymentValue(text, btn) {
+    navigator.clipboard.writeText(text);
+    if (btn) {
+      const prev = btn.dataset.origLabel || btn.textContent.trim();
+      btn.dataset.origLabel = prev;
+      btn.textContent = 'COPIED!';
+      setTimeout(() => { btn.textContent = prev; }, 2500);
     }
   }
+  function copyUpiId() {
+    copyPaymentValue('{{ settings.UPI_ID }}', document.getElementById('btn-copy-upi'));
+  }
 </script>
-<script src="/static/js/register.js?v=26"></script>
+<script src="/static/js/register.js?v=27"></script>
 {% endblock %}

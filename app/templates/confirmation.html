@@ -171,7 +171,10 @@
 
       <!-- Financial Transaction Data -->
       <div style="text-align:left; font-family:var(--font-tactical); font-size:12px; color:var(--term-steel); background:rgba(8,10,14,0.6); padding:14px; border-radius:4px; margin-bottom:28px; word-break:break-all; overflow-wrap:anywhere;">
-        {% if registration.payment_mode == 'upi_qr' %}
+        {% if registration.payment_mode == 'bank_transfer' %}
+        <div>PAYMENT METHOD: BANK ACCOUNT TRANSFER // REFERENCE ID / UTR: <strong style="color:var(--term-cyan);">{{ registration.razorpay_payment_id or 'BANK_RECORDED' }}</strong></div>
+        <div>ACCOUNT NAME: {{ settings.BANK_ACCOUNT_NAME }} &bull; A/C NO: {{ settings.BANK_ACCOUNT_NUMBER }} &bull; IFSC: {{ settings.BANK_IFSC }}</div>
+        {% elif registration.payment_mode == 'upi_qr' %}
         <div>PAYMENT METHOD: DIRECT UPI QR // REFERENCE ID / UTR: <strong style="color:var(--term-cyan);">{{ registration.razorpay_payment_id or 'UPI_RECORDED' }}</strong></div>
         <div>PAYEE UPI ID: {{ settings.UPI_ID }} &bull; BENEFICIARY: {{ settings.UPI_PAYEE_NAME }}</div>
         {% else %}
