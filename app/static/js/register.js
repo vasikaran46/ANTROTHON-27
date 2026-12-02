@@ -233,7 +233,7 @@ async function verifyTeamName(name, silent = false) {
     if (badgeEl) {
       badgeEl.style.display = 'inline-block';
       badgeEl.style.color = 'var(--term-amber)';
-      badgeEl.textContent = '[CHECKING CALLSIGN...]';
+      badgeEl.textContent = '[CHECKING TEAM NAME...]';
     }
     if (iconEl) {
       iconEl.style.display = 'block';
@@ -259,7 +259,7 @@ async function verifyTeamName(name, silent = false) {
       // Available
       if (badgeEl) {
         badgeEl.style.color = '#00ff66';
-        badgeEl.textContent = '[CALLSIGN AVAILABLE]';
+        badgeEl.textContent = '[TEAM NAME AVAILABLE]';
       }
       if (iconEl) {
         iconEl.style.color = '#00ff66';
@@ -267,7 +267,7 @@ async function verifyTeamName(name, silent = false) {
       }
       if (feedbackEl) {
         feedbackEl.style.color = '#00ff66';
-        feedbackEl.innerHTML = `&#10004; <strong>${escapeHtml(cleanName)}</strong> is available for deployment.`;
+        feedbackEl.innerHTML = `&#10004; Team name <strong>${escapeHtml(cleanName)}</strong> is available.`;
       }
       if (inputEl) {
         inputEl.style.borderColor = '#00ff66';
@@ -278,7 +278,7 @@ async function verifyTeamName(name, silent = false) {
       // Taken / Reserved
       if (badgeEl) {
         badgeEl.style.color = 'var(--term-red)';
-        badgeEl.textContent = '[CALLSIGN TAKEN]';
+        badgeEl.textContent = '[TEAM NAME TAKEN]';
       }
       if (iconEl) {
         iconEl.style.color = 'var(--term-red)';

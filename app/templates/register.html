@@ -3,7 +3,7 @@
 {% block title %}Register Team — ANTROTHON'27{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="/static/css/register.css?v=25">
+<link rel="stylesheet" href="/static/css/register.css?v=26">
 {% endblock %}
 
 {% block content %}
@@ -73,9 +73,9 @@
             <!-- Team Level Details -->
             <div class="form-grid">
               <div class="form-group">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <label class="form-label" for="team_name" style="margin-bottom:0;">Team Name <span class="required">*</span></label>
-                  <span id="team-name-badge" style="font-size:11px; font-family:var(--font-tactical); letter-spacing:0.5px; display:none; font-weight:700;"></span>
+                <div class="team-field-header">
+                  <label class="form-label team-name-label" for="team_name">Team Name <span class="required">*</span></label>
+                  <span id="team-name-badge" class="team-name-status-badge"></span>
                 </div>
                 <div style="position:relative; width:100%; box-sizing:border-box;">
                   <input type="text" id="team_name" class="form-control" placeholder="" required maxlength="100" autocomplete="off" style="padding-right:38px; width:100%; box-sizing:border-box;">
@@ -86,8 +86,8 @@
               </div>
 
               <div class="form-group">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <label class="form-label" for="college_name" style="margin-bottom:0;">College / Institution Name <span class="required">*</span></label>
+                <div class="team-field-header">
+                  <label class="form-label" for="college_name">College / Institution Name <span class="required">*</span></label>
                 </div>
                 <input type="text" id="college_name" class="form-control" placeholder="" required maxlength="200">
                 <span class="form-hint">Affiliated institution of the team.</span>
@@ -571,5 +571,5 @@
     copyPaymentValue('{{ settings.UPI_ID }}', document.getElementById('btn-copy-upi'));
   }
 </script>
-<script src="/static/js/register.js?v=27"></script>
+<script src="/static/js/register.js?v=28"></script>
 {% endblock %}

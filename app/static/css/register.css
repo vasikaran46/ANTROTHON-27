@@ -256,6 +256,46 @@ html, body {
   color: var(--term-red);
 }
 
+.team-field-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  flex-wrap: nowrap;
+}
+
+.team-field-header .form-label {
+  margin-bottom: 0 !important;
+  line-height: 1.2;
+}
+
+.team-field-header .team-name-label {
+  width: auto !important;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.team-name-status-badge {
+  font-size: 10.5px;
+  font-family: var(--font-tactical);
+  letter-spacing: 0.4px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1;
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .team-name-status-badge {
+    font-size: 9.5px;
+    letter-spacing: 0.2px;
+  }
+}
+
 .form-control,
 input.form-control,
 select.form-control,
