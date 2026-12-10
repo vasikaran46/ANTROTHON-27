@@ -53,14 +53,14 @@ class Settings:
     GOOGLE_DRIVE_PAYMENT_FOLDER_ID: str = os.getenv("GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
 
     # Payment Mode, Bank Account & Direct UPI Configuration
-    PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "bank_transfer").strip().lower()  # "bank_transfer", "upi_qr", or "razorpay"
+    PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "upi_qr").strip().lower()  # "upi_qr", "bank_transfer", or "razorpay"
     BANK_ACCOUNT_NAME: str = os.getenv("BANK_ACCOUNT_NAME", "PATRICIAN COLLEGE EMPOWERMENT CELL").strip()
     BANK_ACCOUNT_NUMBER: str = os.getenv("BANK_ACCOUNT_NUMBER", "570202010009445").strip()
     BANK_NAME: str = os.getenv("BANK_NAME", "UNION BANK OF INDIA").strip()
     BANK_BRANCH: str = os.getenv("BANK_BRANCH", "ST. MICHAEL'S ACADEMY").strip()
     BANK_IFSC: str = os.getenv("BANK_IFSC", "UBIN0557021").strip()
-    UPI_ID: str = os.getenv("UPI_ID", "karanvasi80@okhdfcbank").strip()
-    UPI_PAYEE_NAME: str = os.getenv("UPI_PAYEE_NAME", "Vasikaran A").strip()
+    UPI_ID: str = os.getenv("UPI_ID", "91246701@ubin").strip()
+    UPI_PAYEE_NAME: str = os.getenv("UPI_PAYEE_NAME", "PATRICIAN COLLEGE EMPOWERMENT CELL").strip()
     UPI_QR_IMAGE: str = os.getenv("UPI_QR_IMAGE", "/static/img/payment_qr.jpg").strip()
 
     # WhatsApp Community Links
