@@ -314,7 +314,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
+  text-align: center;
   min-height: 120px;
   box-sizing: border-box;
   transition: transform 0.2s ease, border-color 0.2s ease;
@@ -338,6 +340,7 @@
   letter-spacing: -0.01em;
   display: flex;
   align-items: baseline;
+  justify-content: center;
   gap: 3px;
 }
 
@@ -996,6 +999,8 @@
 
   .stats-strip .stat-item:nth-child(5) {
     grid-column: 1 / -1;
+    width: calc((100% - 12px) / 2);
+    justify-self: center;
   }
 
   .stat-item {
@@ -1186,6 +1191,8 @@
 
   .stats-strip .stat-item:nth-child(5) {
     grid-column: 1 / -1;
+    width: calc((100% - 10px) / 2);
+    justify-self: center;
   }
 
   .stat-item {
@@ -1389,5 +1396,7 @@
 
   .stats-strip .stat-item:nth-child(5) {
     grid-column: auto;
+    width: 100%;
+    justify-self: stretch;
   }
 }

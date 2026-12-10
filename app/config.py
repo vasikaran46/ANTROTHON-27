@@ -63,10 +63,11 @@ class Settings:
     UPI_PAYEE_NAME: str = os.getenv("UPI_PAYEE_NAME", "PATRICIAN COLLEGE EMPOWERMENT CELL").strip()
     UPI_QR_IMAGE: str = os.getenv("UPI_QR_IMAGE", "/static/img/payment_qr.jpg").strip()
 
-    # WhatsApp Community Links
+    # WhatsApp Community & Official Social Links
     WHATSAPP_TRACK_1_URL: str = os.getenv("WHATSAPP_TRACK_1_URL", "https://chat.whatsapp.com/EPgo06iFowmIFyoEk3Elww").strip()
     WHATSAPP_TRACK_2_URL: str = os.getenv("WHATSAPP_TRACK_2_URL", "https://chat.whatsapp.com/ENQSiLZWCot39pyrxsCRuD").strip()
     WHATSAPP_TRACK_3_URL: str = os.getenv("WHATSAPP_TRACK_3_URL", "https://chat.whatsapp.com/LF8FKwMueeTDhLRyou2O7X").strip()
+    INSTAGRAM_URL: str = os.getenv("INSTAGRAM_URL", "https://www.instagram.com/antrothon.pcas/").strip()
 
     def get_whatsapp_url_for_track(self, track: str) -> str:
         t = (track or "").lower()

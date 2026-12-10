@@ -124,7 +124,7 @@ def _build_html_body(leader_name: str, team_code: str, team_name: str, track: st
       </ul>
     </div>
 
-    <p>Stay connected with us for announcements and updates.</p>
+    <p>Stay connected with us for announcements and updates on our official Instagram: <a href="{settings.INSTAGRAM_URL}" style="color: #1e88e5; font-weight: 600; text-decoration: none;">@antrothon.pcas</a>.</p>
     <p>We look forward to seeing your ideas turn into meaningful innovations!</p>
 
     <p style="margin-top: 24px;">
@@ -189,7 +189,7 @@ EVENT DETAILS
 - Finalist Participation Fee: Rs.{settings.FINALIST_FEE_PER_HEAD_INR} per participant (applicable only to shortlisted teams)
 - Tagline: Think Human. Innovate for Society.
 
-Stay connected with us for announcements and updates.
+Stay connected with us for announcements and updates on Instagram: {settings.INSTAGRAM_URL}
 
 We look forward to seeing your ideas turn into meaningful innovations!
 
