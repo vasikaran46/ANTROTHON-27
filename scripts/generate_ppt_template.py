@@ -88,7 +88,7 @@ def create_template(force: bool = False):
     p.space_after = Pt(12)
 
     p = tf1.add_paragraph()
-    p.text = "• Team Leader: [ Name | Mobile | Email ]\n• Member 2: [ Name | Mobile | Email ]\n• Member 3: [ Name | Mobile | Email ]\n• Member 4: [ Name | Mobile | Email ]\n• Member 5 (Optional): [ Name | Mobile | Email ]\n• Member 6 (Optional): [ Name | Mobile | Email ]"
+    p.text = "• Team Leader: [ Name | Mobile | Email ]\n• Member 2: [ Name | Mobile | Email ]\n• Member 3: [ Name | Mobile | Email ]\n• Member 4 (Optional): [ Name | Mobile | Email ]"
     p.font.size = Pt(13)
     p.font.color.rgb = COLOR_STEEL
 

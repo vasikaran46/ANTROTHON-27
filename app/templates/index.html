@@ -710,7 +710,7 @@
           <span class="faq-icon">&#9660;</span>
         </button>
         <div class="faq-content">
-          Teams must consist of <strong>4 to 6 members</strong> (1 Team Leader + 3 to 5 additional members). 
+          Teams must consist of <strong>{{ settings.MIN_TEAM_MEMBERS }} to {{ settings.MAX_TEAM_MEMBERS }} members</strong> (1 Team Leader + {{ settings.MIN_TEAM_MEMBERS - 1 }} to {{ settings.MAX_TEAM_MEMBERS - 1 }} additional members). 
           Inter-disciplinary teams (e.g., Computer Science + Design + Business/Humanities) are highly encouraged!
         </div>
       </div>

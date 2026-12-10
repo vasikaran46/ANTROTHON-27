@@ -24,12 +24,12 @@ Built with a sleek, cinematic **Terminator Cyberdyne HUD** theme:
 - **Registration Open Ahead of Campaign Launch:** Registration is unlocked directly at `/register` with an informational notice that official campus circulation & public branding launches on **30 October 2026**.
 - Real-time countdown timer tracking the official campaign circulation launch.
 
-### 2. Streamlined 3-Step Registration Wizard (4–6 Members Enforced)
+### 2. Streamlined 3-Step Registration Wizard (3–4 Members Enforced)
 - **Step 1: Team & Crew Assembly**
   - **Team Identity:** Team Name, College / Institution Name, Operational Hackathon Track (Tracks 1, 2, or 3).
   - **Primary Notification Intimation:** Prominent tactical alert intimating that all official instructions, keys, track updates, and announcements will be communicated directly to the Team Leader's Mobile Number and Email ID.
   - **Team Leader Credentials:** Leader Full Name, Mobile Number (10 digits), Email ID, Department, Year of Study.
-  - **Crew Unit Manifest:** Mandates 4 to 6 members total (Leader + 3 to 5 crew members). Dynamic **"+ Add Team Member"** controls to register Member #5 and Member #6, with dynamic removal.
+  - **Crew Unit Manifest:** Mandates 3 to 4 members total (Leader + 2 to 3 crew members). Dynamic **"+ Add Team Member"** controls to register Member #4, with dynamic removal.
 - **Step 2: Idea Submission Dossier (SIH Standard)**
   - **Idea Title:** Maximum 100 characters with real-time character counter.
   - **Abstract / Summary:** Maximum 10,000 characters with real-time character counter for executive evaluation.
@@ -59,7 +59,7 @@ Built with a sleek, cinematic **Terminator Cyberdyne HUD** theme:
 - **Full Team Dossier Inspection:** View team leader contact details, project synopsis, complete table of team members, and Razorpay transaction IDs.
 - **Protocol Status Selector:** Update team status directly between *Submitted*, *Under Review*, *Shortlisted Finalist (45 Quota)*, *Waitlist*, and *Rejected*.
 - **Spreadsheet Data Extraction:**
-  - **Download Styled Excel Spreadsheet (.xlsx):** Auto-formatted using `openpyxl` with custom Terminator crimson headers, status highlight badges, and separated columns for all 6 team members.
+  - **Download Styled Excel Spreadsheet (.xlsx):** Auto-formatted using `openpyxl` with custom headers, status highlight badges, and separated columns for team members.
   - **Download CSV (.csv):** Compatible with Google Sheets and Excel.
 
 ---
@@ -148,8 +148,8 @@ RAZORPAY_KEY_SECRET=
 
 REGISTRATION_FEE_INR=300
 FINALIST_FEE_PER_HEAD_INR=350
-MIN_TEAM_MEMBERS=4
-MAX_TEAM_MEMBERS=6
+MIN_TEAM_MEMBERS=3
+MAX_TEAM_MEMBERS=4
 
 REGISTRATION_OPEN_DATE=2026-10-30T00:00:00
 REGISTRATION_DEADLINE=2026-12-27T23:59:59

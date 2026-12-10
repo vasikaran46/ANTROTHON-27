@@ -1,9 +1,9 @@
 /**
  * ANTROTHON'27 - REGISTRATION WIZARD & RAZORPAY INTEGRATION
  * 3-Step Tactical Flow:
- * Step 1: Team & Crew Assembly (Team Name, College Name, Track, Leader Details & Notice, Crew Members 4-6)
+ * Step 1: Team & Crew Assembly (Team Name, College Name, Track, Leader Details & Notice, Crew Members 3-4)
  * Step 2: Idea Submission Dossier (Idea Title <=100, Summary <=10,000, Description <=50,000, PPT <=10MB)
- * Step 3: Review Manifest & Payment Authorization (Rs. 300)
+ * Step 3: Review Manifest & Payment Authorization
  */
 
 let currentStep = 1;

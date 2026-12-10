@@ -180,8 +180,8 @@ def api_check_team_name(name: str = Query("", description="Team name to verify")
 async def api_submit_registration(request: Request, db: Session = Depends(get_db)):
     """
     Validates team data, idea dossier, PPT presentation upload,
-    and generates a ₹300 payment order.
-    Enforces team size 4 to 6 members.
+    and generates a registration payment order.
+    Enforces team size 3 to 4 members.
     """
     content_type = request.headers.get("content-type", "")
     data = {}
@@ -289,7 +289,7 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             content={"success": False, "message": f"Idea Description exceeds maximum limit of 50,000 characters (Current length: {len(idea_description)})."}
         )
 
-    # Validate team size: leader + members must be between 4 and 6
+    # Validate team size: leader + members must be within MIN/MAX (3 to 4 members)
     total_team_size = 1 + len(members_list)
     if total_team_size < settings.MIN_TEAM_MEMBERS or total_team_size > settings.MAX_TEAM_MEMBERS:
         return JSONResponse(
