@@ -105,7 +105,6 @@ async def download_idea_template():
 async def register_page(request: Request):
     context = get_base_context(request)
     context["allow_registration"] = True
-    context["official_launch_date"] = "30 October 2026"
     return templates.TemplateResponse(request=request, name="register.html", context=context)
 
 @app.get("/confirmation/{team_code}", response_class=HTMLResponse)
