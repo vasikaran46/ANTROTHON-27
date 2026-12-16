@@ -611,6 +611,10 @@ function renderAuditLogs(logs) {
           &#8630; Undo
         </button>`;
 
+    const sourceTag = (log.changed_by && String(log.changed_by).toLowerCase().includes('google sheets'))
+      ? `<div style="margin-top:4px;"><span style="font-size:10px; color:#00e676; font-family:var(--font-tactical);">via ${escapeHtml(log.changed_by)}</span></div>`
+      : '';
+
     tr.innerHTML = `
       <td>#${Number(log.id)}</td>
       <td style="white-space:nowrap; font-family:var(--font-tactical); font-size:11px; color:var(--term-steel);">
@@ -620,7 +624,7 @@ function renderAuditLogs(logs) {
         <strong style="color:#fff;">${escapeHtml(log.team_name)}</strong><br>
         <code style="color:var(--term-red); font-size:11px;">${escapeHtml(log.team_code)}</code>
       </td>
-      <td>${actionBadge}</td>
+      <td>${actionBadge}${sourceTag}</td>
       <td>${diffHtml}</td>
       <td style="text-align:center;">${undoButtonHtml}</td>
     `;
@@ -653,42 +657,6 @@ async function undoAuditLog(logId, btnOrName) {
 
 function closeAuditModal() {
   document.getElementById('audit-modal')?.classList.remove('open');
-}
-
-async function syncAllToGoogleSheets() {
-  const btn = document.getElementById('btn-sync-gsheets');
-  const origHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Syncing Sheets...';
-  }
-  try {
-    const res = await fetch('/api/admin/sync-sheets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' }
-    });
-    const rawText = await res.text();
-    let data = {};
-    try {
-      data = rawText ? JSON.parse(rawText) : {};
-    } catch (parseErr) {
-      alert(`Server returned non-JSON response (HTTP ${res.status}). Make sure latest code is deployed/restarted.`);
-      return;
-    }
-    if (res.ok && data.success) {
-      alert(data.message || 'All registrations synced to Google Sheets successfully!');
-    } else {
-      alert(data.message || data.detail || `Could not sync to Google Sheets (HTTP ${res.status}). Check GOOGLE_SHEET_ID and Apps Script v3.0 deployment.`);
-    }
-  } catch (err) {
-    console.error('Google Sheets sync error:', err);
-    alert('Network error while syncing to Google Sheets.');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = origHtml;
-    }
-  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

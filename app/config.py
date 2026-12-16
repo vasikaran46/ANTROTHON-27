@@ -1,3 +1,4 @@
+import hashlib
 import os
 from datetime import datetime, timezone
 from typing import Optional
@@ -102,6 +103,8 @@ class Settings:
     GOOGLE_SHEETS_WEBHOOK_URL: str = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL", "").strip()
     GOOGLE_SHEET_ID: str = os.getenv("GOOGLE_SHEET_ID", "").strip()
     GOOGLE_SHEET_TAB_NAME: str = os.getenv("GOOGLE_SHEET_TAB_NAME", "Registrations").strip() or "Registrations"
+    GOOGLE_SHORTLISTED_TAB_NAME: str = os.getenv("GOOGLE_SHORTLISTED_TAB_NAME", "Shortlisted Teams").strip() or "Shortlisted Teams"
+    SITE_URL: str = os.getenv("SITE_URL", "https://antrothon.vercel.app").strip().rstrip("/")
 
     # Payment Mode, Bank Account & Direct UPI Configuration
     PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "upi_qr").strip().lower()  # "upi_qr", "bank_transfer", or "razorpay"

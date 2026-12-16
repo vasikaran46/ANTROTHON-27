@@ -4,12 +4,13 @@ import logging
 import uuid
 import re
 import secrets
+import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, List
 from dotenv import load_dotenv
 
-from fastapi import FastAPI, Request, Form, Depends, HTTPException, status, Query, UploadFile, File
+from fastapi import FastAPI, Request, Form, Depends, HTTPException, status, Query, UploadFile, File, BackgroundTasks
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -19,7 +20,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from app.config import settings, IST, utc_now_naive, to_ist, format_ist_datetime
-from app.database import init_db, get_db, Registration, PreRegistrationAlert, RegistrationAuditLog, get_supabase_client
+from app.database import init_db, get_db, SessionLocal, Registration, PreRegistrationAlert, RegistrationAuditLog, get_supabase_client
 from app.services.payment import payment_service
 from app.services.export import generate_excel_spreadsheet, generate_csv_spreadsheet
 
@@ -72,24 +73,29 @@ def _refresh_local_env() -> None:
         load_dotenv(env_file, override=True)
 
 
-def _sync_reg_to_sheets(reg: Registration) -> None:
-    """Syncs a registration record to Google Sheets without blocking caller flow."""
+_last_sheets_auto_sync_mono: float = 0.0
+
+
+def _sync_all_to_sheets(db: Session) -> None:
+    """Auto-syncs all teams (Registrations + Shortlisted Teams) without blocking caller flow."""
     try:
         _refresh_local_env()
         from app.services.gsheets import gsheets_service
-        gsheets_service.sync_registration(reg)
+        if not gsheets_service.is_configured():
+            return
+        all_regs = db.query(Registration).order_by(Registration.created_at.asc(), Registration.id.asc()).all()
+        gsheets_service.sync_all(all_regs)
     except Exception as sheet_err:
-        logger.warning("Google Sheets sync skipped for %s: %s", getattr(reg, "team_code", "?"), sheet_err)
+        logger.warning("Google Sheets auto-sync skipped: %s", sheet_err)
 
 
-def _delete_reg_from_sheets(team_code: str) -> None:
-    """Removes a deleted registration from Google Sheets without blocking caller flow."""
+def _sync_all_to_sheets_background() -> None:
+    """Runs automatic Google Sheets reconciliation using an isolated DB session."""
+    db_bg = SessionLocal()
     try:
-        _refresh_local_env()
-        from app.services.gsheets import gsheets_service
-        gsheets_service.delete_registration(team_code)
-    except Exception as sheet_err:
-        logger.warning("Google Sheets delete sync skipped for %s: %s", team_code, sheet_err)
+        _sync_all_to_sheets(db_bg)
+    finally:
+        db_bg.close()
 
 
 # Inject common context to all templates
@@ -707,8 +713,8 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         except Exception as email_err:
             logger.warning("Confirmation email failed for %s: %s", team_code, email_err)
 
-        # Sync complete registration details to Google Sheets (non-blocking)
-        _sync_reg_to_sheets(reg)
+        # Sync Registrations & Shortlisted Teams to Google Sheets automatically
+        _sync_all_to_sheets(db)
 
         return {
             "success": True,
@@ -789,7 +795,7 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             }
         )
 
-    _sync_reg_to_sheets(reg)
+    _sync_all_to_sheets(db)
 
     return {
         "success": True,
@@ -854,7 +860,7 @@ async def api_verify_payment(request: Request, db: Session = Depends(get_db)):
     except Exception as email_err:
         logger.warning("Confirmation email failed for %s: %s", team_code, email_err)
 
-    _sync_reg_to_sheets(reg)
+    _sync_all_to_sheets(db)
 
     return {
         "success": True,
@@ -923,6 +929,7 @@ async def admin_logout(request: Request):
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_dashboard(
     request: Request,
+    background_tasks: BackgroundTasks,
     track: Optional[str] = Query(None),
     status_filter: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
@@ -1080,6 +1087,13 @@ async def admin_dashboard(
         "latest_registration": latest_registration,
     })
 
+    # Auto-sync existing DB records to Google Sheets cleanly in background on first load / periodic check
+    global _last_sheets_auto_sync_mono
+    now_mono = time.monotonic()
+    if _last_sheets_auto_sync_mono == 0.0 or (now_mono - _last_sheets_auto_sync_mono) > 300:
+        _last_sheets_auto_sync_mono = now_mono
+        background_tasks.add_task(_sync_all_to_sheets_background)
+
     return templates.TemplateResponse(request=request, name="admin/dashboard.html", context=context)
 
 @app.post("/api/admin/registration/{reg_id}/status")
@@ -1099,6 +1113,8 @@ async def update_registration_status(
     if not reg:
         raise HTTPException(status_code=404, detail="Registration not found")
 
+    snapshot_before = reg.to_dict()
+    old_status = reg.status
     allowed_statuses = {"submitted", "under_review", "shortlisted_finalist", "waitlist", "rejected"}
     if new_status:
         if new_status not in allowed_statuses:
@@ -1107,10 +1123,26 @@ async def update_registration_status(
     if admin_notes is not None:
         reg.admin_notes = admin_notes
     reg.updated_at = utc_now_naive()
-    
+
+    if old_status != reg.status:
+        audit_log = RegistrationAuditLog(
+            registration_id=reg.id,
+            team_code=reg.team_code,
+            team_name=reg.team_name,
+            changed_by="admin",
+            action="edit",
+            changes_summary="Updated: Status",
+            changes_json=json.dumps({"status": {"old": old_status, "new": reg.status}}),
+            snapshot_before=json.dumps(snapshot_before),
+            snapshot_after=json.dumps(reg.to_dict()),
+            is_undone=False,
+            created_at=utc_now_naive(),
+        )
+        db.add(audit_log)
+
     db.commit()
     db.refresh(reg)
-    _sync_reg_to_sheets(reg)
+    _sync_all_to_sheets(db)
     return {"success": True, "new_status": reg.status}
 
 @app.get("/api/admin/registration/{reg_id}")
@@ -1259,7 +1291,7 @@ async def edit_registration_api(
     db.commit()
     db.refresh(audit_log)
     db.refresh(reg)
-    _sync_reg_to_sheets(reg)
+    _sync_all_to_sheets(db)
 
     return {
         "success": True,
@@ -1268,22 +1300,96 @@ async def edit_registration_api(
         "log_id": audit_log.id
     }
 
-@app.post("/api/admin/sync-sheets")
-async def sync_all_to_sheets_api(request: Request, db: Session = Depends(get_db)):
-    """Bulk-syncs all stored registrations to Google Sheets."""
-    if not get_current_admin(request):
-        raise HTTPException(status_code=401, detail="Unauthorized")
 
+@app.get("/api/sheets/webhook")
+async def sheets_two_way_webhook_probe():
+    """Health check endpoint so Apps Script UrlFetchApp verification succeeds."""
+    return {
+        "status": "online",
+        "version": "4.0",
+        "service": "ANTROTHON'27 Two-Way Google Sheets Sync Bridge"
+    }
+
+
+@app.post("/api/sheets/webhook")
+async def sheets_two_way_webhook(request: Request, db: Session = Depends(get_db)):
+    """
+    Receives live row edits from Google Sheets (Registrations or Shortlisted Teams),
+    validates & updates the database, records an audit log entry, and returns
+    canonical synchronized rows for both Google Sheet tabs.
+    """
     _refresh_local_env()
-    from app.services.gsheets import gsheets_service
-
-    regs = db.query(Registration).order_by(Registration.created_at.asc()).all()
-    ok, msg = gsheets_service.sync_all(regs)
-    status_code = 200 if ok else 400
-    return JSONResponse(
-        status_code=status_code,
-        content={"success": ok, "message": msg, "total_teams": len(regs)}
+    from app.services.gsheets import (
+        SHEET_HEADERS,
+        get_sheets_sync_secret,
+        build_all_tabs_rows,
+        apply_sheet_row_to_registration,
     )
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    provided_secret = str(payload.get("secret") or "").strip()
+    expected_secret = get_sheets_sync_secret()
+    if not provided_secret or not secrets.compare_digest(provided_secret.encode("utf-8"), expected_secret.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="Unauthorized sync webhook secret")
+
+    team_code = str(payload.get("teamCode") or "").strip()
+    row = payload.get("row") or []
+    source_sheet = str(payload.get("sourceSheet") or "Google Sheets").strip()
+
+    if not team_code:
+        return JSONResponse(status_code=400, content={"success": False, "message": "Missing teamCode"})
+
+    reg = db.query(Registration).filter(Registration.team_code == team_code).first()
+    if not reg:
+        return JSONResponse(status_code=404, content={"success": False, "message": f"Team '{team_code}' not found in database."})
+
+    snapshot_before = reg.to_dict()
+    ok, msg, changes = apply_sheet_row_to_registration(reg, row, db, Registration)
+
+    if not ok:
+        db.rollback()
+        all_regs = db.query(Registration).order_by(Registration.created_at.asc(), Registration.id.asc()).all()
+        all_rows, shortlisted_rows = build_all_tabs_rows(all_regs)
+        return {
+            "success": False,
+            "message": msg,
+            "headers": SHEET_HEADERS,
+            "registrationsRows": all_rows,
+            "shortlistedRows": shortlisted_rows,
+        }
+
+    if changes:
+        summary_parts = [k.replace("_", " ").title() for k in changes.keys()]
+        audit_log = RegistrationAuditLog(
+            registration_id=reg.id,
+            team_code=reg.team_code,
+            team_name=reg.team_name,
+            changed_by=f"Google Sheets ({source_sheet})",
+            action="edit",
+            changes_summary="Google Sheets Update: " + ", ".join(summary_parts),
+            changes_json=json.dumps(changes),
+            snapshot_before=json.dumps(snapshot_before),
+            snapshot_after=json.dumps(reg.to_dict()),
+            is_undone=False,
+            created_at=utc_now_naive(),
+        )
+        db.add(audit_log)
+        db.commit()
+
+    all_regs = db.query(Registration).order_by(Registration.created_at.asc(), Registration.id.asc()).all()
+    all_rows, shortlisted_rows = build_all_tabs_rows(all_regs)
+    return {
+        "success": True,
+        "changed": bool(changes),
+        "teamCode": reg.team_code,
+        "headers": SHEET_HEADERS,
+        "registrationsRows": all_rows,
+        "shortlistedRows": shortlisted_rows,
+    }
 
 
 @app.get("/api/admin/test-gsheets")
@@ -1424,7 +1530,7 @@ async def undo_audit_log_api(
     db.add(undo_audit_log)
     db.commit()
     db.refresh(reg)
-    _sync_reg_to_sheets(reg)
+    _sync_all_to_sheets(db)
 
     return {
         "success": True,
@@ -1461,7 +1567,7 @@ async def delete_registration_api(
 
     db.delete(reg)
     db.commit()
-    _delete_reg_from_sheets(team_code)
+    _sync_all_to_sheets(db)
 
     return {
         "success": True,
