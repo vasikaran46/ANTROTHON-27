@@ -6,6 +6,12 @@
 // Local in-memory registrations cache initialized from dashboard script block
 let registrationsData = {};
 
+function isSafeUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed);
+}
+
 function initRegistrationsData() {
   try {
     const regJsonEl = document.getElementById('registrations-data');
@@ -84,9 +90,14 @@ async function openDossier(regIdOrData) {
   if (regData.idea_ppt_filename || regData.idea_ppt_path) {
     if (pptFilenameEl) pptFilenameEl.textContent = regData.idea_ppt_filename || 'Cloud Presentation';
     if (pptDownloadLink) {
-      pptDownloadLink.style.display = 'inline-block';
-      pptDownloadLink.href = regData.idea_ppt_path || '#';
-      pptDownloadLink.target = '_blank';
+      if (isSafeUrl(regData.idea_ppt_path)) {
+        pptDownloadLink.style.display = 'inline-block';
+        pptDownloadLink.href = regData.idea_ppt_path;
+        pptDownloadLink.target = '_blank';
+        pptDownloadLink.rel = 'noopener noreferrer';
+      } else {
+        pptDownloadLink.style.display = 'none';
+      }
     }
   } else {
     if (pptFilenameEl) pptFilenameEl.textContent = 'None attached';
@@ -114,9 +125,10 @@ async function openDossier(regIdOrData) {
 
   const screenshotLink = document.getElementById('dos-screenshot-link');
   const screenshotNone = document.getElementById('dos-screenshot-none');
-  if (regData.payment_screenshot_url) {
+  if (isSafeUrl(regData.payment_screenshot_url)) {
     if (screenshotLink) {
       screenshotLink.href = regData.payment_screenshot_url;
+      screenshotLink.rel = 'noopener noreferrer';
       screenshotLink.style.display = 'inline-block';
     }
     if (screenshotNone) screenshotNone.style.display = 'none';
@@ -294,8 +306,9 @@ async function openEditModal(regIdOrData) {
     
     const testPptLink = document.getElementById('edit-ppt-test-link');
     if (testPptLink) {
-      if (regData.idea_ppt_path) {
+      if (isSafeUrl(regData.idea_ppt_path)) {
         testPptLink.href = regData.idea_ppt_path;
+        testPptLink.rel = 'noopener noreferrer';
         testPptLink.style.display = 'inline-block';
       } else {
         testPptLink.style.display = 'none';
@@ -305,8 +318,10 @@ async function openEditModal(regIdOrData) {
     // Auto-update test link as input changes
     pptPathInput.oninput = () => {
       if (testPptLink) {
-        if (pptPathInput.value.trim()) {
-          testPptLink.href = pptPathInput.value.trim();
+        const val = pptPathInput.value.trim();
+        if (isSafeUrl(val)) {
+          testPptLink.href = val;
+          testPptLink.rel = 'noopener noreferrer';
           testPptLink.style.display = 'inline-block';
         } else {
           testPptLink.style.display = 'none';
@@ -318,7 +333,7 @@ async function openEditModal(regIdOrData) {
   // Status & Payment
   setVal('edit-status', regData.status || 'submitted');
   setVal('edit-payment-status', regData.payment_status || 'paid');
-  setVal('edit-amount-paid', regData.amount_paid !== undefined ? regData.amount_paid : 300);
+  setVal('edit-amount-paid', regData.amount_paid !== undefined ? regData.amount_paid : (window.APP_CONFIG?.registrationFeeInr || 200));
   setVal('edit-admin-notes', regData.admin_notes);
 
   // Members
@@ -589,18 +604,18 @@ function renderAuditLogs(logs) {
       ? '<span style="color:var(--term-steel); font-size:11px; font-family:var(--font-tactical);">[Already Undone]</span>'
       : log.action === 'undo'
       ? '<span style="color:var(--term-steel); font-size:11px;">-</span>'
-      : `<button type="button" class="btn-cyber-outline" style="padding:4px 10px; font-size:11px; color:#ff9f0a; border-color:rgba(255,159,10,0.4);" onclick="undoAuditLog(${log.id}, '${escapeHtml(log.team_name || '')}')">
+      : `<button type="button" class="btn-cyber-outline" style="padding:4px 10px; font-size:11px; color:#ff9f0a; border-color:rgba(255,159,10,0.4);" data-team-name="${escapeHtml(log.team_name || '')}" onclick="undoAuditLog(${Number(log.id)}, this)">
           &#8630; Undo
         </button>`;
 
     tr.innerHTML = `
-      <td>#${log.id}</td>
+      <td>#${Number(log.id)}</td>
       <td style="white-space:nowrap; font-family:var(--font-tactical); font-size:11px; color:var(--term-steel);">
-        ${log.created_at_ist}
+        ${escapeHtml(log.created_at_ist)}
       </td>
       <td>
         <strong style="color:#fff;">${escapeHtml(log.team_name)}</strong><br>
-        <code style="color:var(--term-red); font-size:11px;">${log.team_code}</code>
+        <code style="color:var(--term-red); font-size:11px;">${escapeHtml(log.team_code)}</code>
       </td>
       <td>${actionBadge}</td>
       <td>${diffHtml}</td>
@@ -610,7 +625,8 @@ function renderAuditLogs(logs) {
   });
 }
 
-async function undoAuditLog(logId, teamName) {
+async function undoAuditLog(logId, btnOrName) {
+  const teamName = (btnOrName && btnOrName.dataset) ? (btnOrName.dataset.teamName || '') : (btnOrName || '');
   const confirmMsg = `Are you sure you want to undo this edit for Team "${teamName}"?\n\nThis will restore all changed fields back to how they were before this edit.\n\nDo you want to continue?`;
   if (!confirm(confirmMsg)) return;
 

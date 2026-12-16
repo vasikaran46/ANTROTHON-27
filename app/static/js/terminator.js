@@ -309,7 +309,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 6. COUNTDOWN ENGINE
   // Target: December 27, 2026 23:59:59 IST (Registration Deadline)
-  const targetDateStr = document.body.dataset.countdownTarget || '2026-12-27T23:59:59';
+  let targetDateStr = (document.body.dataset.countdownTarget || '2026-12-27T23:59:59').trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(targetDateStr)) {
+    targetDateStr += '+05:30';
+  }
   const targetDate = new Date(targetDateStr).getTime();
 
   function updateCountdown() {
@@ -330,9 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
       secsEl.textContent = '00';
       const statusBadge = document.getElementById('cd-status-badge');
       if (statusBadge) {
-        statusBadge.textContent = 'SYSTEM UNLOCKED // LIVE NOW';
-        statusBadge.classList.remove('term-badge-amber');
-        statusBadge.classList.add('term-badge-green');
+        statusBadge.textContent = 'REGISTRATIONS CLOSED';
       }
       return;
     }

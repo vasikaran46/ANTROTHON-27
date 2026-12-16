@@ -181,6 +181,7 @@
 
 .quota-bar-fill {
   height: 100%;
+  max-width: 100%;
   background: linear-gradient(90deg, #ff9f0a, #ffd000);
   box-shadow: 0 0 8px var(--term-red);
   transition: width 0.3s ease;

@@ -146,7 +146,7 @@
             </svg>
             <span style="word-break:break-all;">PRESENTATION ATTACHED: {{ registration.idea_ppt_filename }}</span>
             {% if registration.idea_ppt_path %}
-            <a href="{{ registration.idea_ppt_path }}" target="_blank" download style="color:var(--term-cyan); text-decoration:underline; margin-left:8px;">View / Download Presentation &#8599;</a>
+            <a href="{{ registration.idea_ppt_path }}" target="_blank" rel="noopener noreferrer" download style="color:var(--term-cyan); text-decoration:underline; margin-left:8px;">View / Download Presentation &#8599;</a>
             {% endif %}
           </div>
           {% endif %}

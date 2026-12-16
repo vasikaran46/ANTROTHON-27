@@ -9,6 +9,15 @@ from openpyxl.utils import get_column_letter
 
 from app.database import Registration
 
+
+def _safe_cell_text(val):
+    """Prevents Excel/CSV formula injection on user-supplied text fields."""
+    if not isinstance(val, str) or not val:
+        return val
+    if val[0] in ("=", "+", "@", "\t", "\r") or (val[0] == "-" and len(val) > 1):
+        return "'" + val
+    return val
+
 def generate_excel_spreadsheet(registrations: List[Registration]) -> bytes:
     """
     Builds a styled Excel spreadsheet containing all registered teams
@@ -99,39 +108,39 @@ def generate_excel_spreadsheet(registrations: List[Registration]) -> bytes:
 
         row_data = [
             idx,
-            reg.team_code,
-            reg.team_name,
-            reg.track,
+            _safe_cell_text(reg.team_code),
+            _safe_cell_text(reg.team_name),
+            _safe_cell_text(reg.track),
             (reg.status or "submitted").replace("_", " ").title(),
             (reg.payment_status or "pending").upper(),
             reg.amount_paid,
-            reg.razorpay_payment_id or "-",
-            reg.razorpay_order_id or "-",
-            reg.payment_screenshot_url or "-",
-            reg.leader_name,
-            reg.leader_email,
-            reg.leader_phone,
-            reg.college_name or reg.leader_college,
-            reg.leader_degree or "-",
-            reg.leader_department,
-            reg.leader_year,
-            reg.leader_gender or "-",
-            reg.leader_id_number or "-",
+            _safe_cell_text(reg.razorpay_payment_id or "-"),
+            _safe_cell_text(reg.razorpay_order_id or "-"),
+            _safe_cell_text(reg.payment_screenshot_url or "-"),
+            _safe_cell_text(reg.leader_name),
+            _safe_cell_text(reg.leader_email),
+            _safe_cell_text(reg.leader_phone),
+            _safe_cell_text(reg.college_name or reg.leader_college),
+            _safe_cell_text(reg.leader_degree or "-"),
+            _safe_cell_text(reg.leader_department),
+            _safe_cell_text(reg.leader_year),
+            _safe_cell_text(reg.leader_gender or "-"),
+            _safe_cell_text(reg.leader_id_number or "-"),
             reg.member_count,
             # M2
-            m2.get("name", "-"), m2.get("email", "-"), m2.get("phone", "-"), m2.get("gender", "-"), m2.get("degree", "-"), m2.get("department", "-"), m2.get("year", "-"),
+            _safe_cell_text(m2.get("name", "-")), _safe_cell_text(m2.get("email", "-")), _safe_cell_text(m2.get("phone", "-")), _safe_cell_text(m2.get("gender", "-")), _safe_cell_text(m2.get("degree", "-")), _safe_cell_text(m2.get("department", "-")), _safe_cell_text(m2.get("year", "-")),
             # M3
-            m3.get("name", "-"), m3.get("email", "-"), m3.get("phone", "-"), m3.get("gender", "-"), m3.get("degree", "-"), m3.get("department", "-"), m3.get("year", "-"),
+            _safe_cell_text(m3.get("name", "-")), _safe_cell_text(m3.get("email", "-")), _safe_cell_text(m3.get("phone", "-")), _safe_cell_text(m3.get("gender", "-")), _safe_cell_text(m3.get("degree", "-")), _safe_cell_text(m3.get("department", "-")), _safe_cell_text(m3.get("year", "-")),
             # M4
-            m4.get("name", "-"), m4.get("email", "-"), m4.get("phone", "-"), m4.get("gender", "-"), m4.get("degree", "-"), m4.get("department", "-"), m4.get("year", "-"),
+            _safe_cell_text(m4.get("name", "-")), _safe_cell_text(m4.get("email", "-")), _safe_cell_text(m4.get("phone", "-")), _safe_cell_text(m4.get("gender", "-")), _safe_cell_text(m4.get("degree", "-")), _safe_cell_text(m4.get("department", "-")), _safe_cell_text(m4.get("year", "-")),
             # M5
-            m5.get("name", "-"), m5.get("email", "-"), m5.get("phone", "-"), m5.get("gender", "-"), m5.get("degree", "-"), m5.get("department", "-"), m5.get("year", "-"),
+            _safe_cell_text(m5.get("name", "-")), _safe_cell_text(m5.get("email", "-")), _safe_cell_text(m5.get("phone", "-")), _safe_cell_text(m5.get("gender", "-")), _safe_cell_text(m5.get("degree", "-")), _safe_cell_text(m5.get("department", "-")), _safe_cell_text(m5.get("year", "-")),
             # M6
-            m6.get("name", "-"), m6.get("email", "-"), m6.get("phone", "-"), m6.get("gender", "-"), m6.get("degree", "-"), m6.get("department", "-"), m6.get("year", "-"),
-            reg.idea_title or reg.project_title or "-",
-            reg.idea_summary or reg.project_synopsis or "-",
-            reg.idea_description or "-",
-            reg.idea_ppt_filename or "-",
+            _safe_cell_text(m6.get("name", "-")), _safe_cell_text(m6.get("email", "-")), _safe_cell_text(m6.get("phone", "-")), _safe_cell_text(m6.get("gender", "-")), _safe_cell_text(m6.get("degree", "-")), _safe_cell_text(m6.get("department", "-")), _safe_cell_text(m6.get("year", "-")),
+            _safe_cell_text(reg.idea_title or reg.project_title or "-"),
+            _safe_cell_text(reg.idea_summary or reg.project_synopsis or "-"),
+            _safe_cell_text(reg.idea_description or "-"),
+            _safe_cell_text(reg.idea_ppt_filename or "-"),
             reg.created_at.strftime("%Y-%m-%d %H:%M:%S") if reg.created_at else "-"
         ]
 
@@ -154,10 +163,10 @@ def generate_excel_spreadsheet(registrations: List[Registration]) -> bytes:
                     c.fill = pending_fill
                     c.font = pending_font
                 c.alignment = Alignment(horizontal="center", vertical="center")
-            elif col_idx in (1, 2, 5, 7, 19):
+            elif col_idx in (1, 2, 5, 7, 20):
                 c.alignment = Alignment(horizontal="center", vertical="center")
 
-    # Auto-adjust column widths
+    # Auto-adjust column widths (capped at 60 to stay well under Excel's 255-char limit)
     for col in ws.columns:
         max_len = 0
         col_letter = get_column_letter(col[0].column)
@@ -167,7 +176,7 @@ def generate_excel_spreadsheet(registrations: List[Registration]) -> bytes:
             if cell.value:
                 val_str = str(cell.value)
                 max_len = max(max_len, len(val_str))
-        ws.column_dimensions[col_letter].width = max(max_len + 3, 12)
+        ws.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 60)
 
     output = io.BytesIO()
     wb.save(output)
@@ -194,28 +203,28 @@ def generate_csv_spreadsheet(registrations: List[Registration]) -> str:
             for m in reg.get_members()
         ])
         writer.writerow([
-            reg.team_code,
-            reg.team_name,
-            reg.track,
+            _safe_cell_text(reg.team_code),
+            _safe_cell_text(reg.team_name),
+            _safe_cell_text(reg.track),
             reg.status,
             reg.payment_status,
             reg.amount_paid,
-            reg.razorpay_payment_id or "",
-            reg.payment_screenshot_url or "",
-            reg.leader_name,
-            reg.leader_email,
-            reg.leader_phone,
-            reg.college_name or reg.leader_college,
-            reg.leader_degree or "",
-            reg.leader_department,
-            reg.leader_year,
-            reg.leader_gender or "",
+            _safe_cell_text(reg.razorpay_payment_id or ""),
+            _safe_cell_text(reg.payment_screenshot_url or ""),
+            _safe_cell_text(reg.leader_name),
+            _safe_cell_text(reg.leader_email),
+            _safe_cell_text(reg.leader_phone),
+            _safe_cell_text(reg.college_name or reg.leader_college),
+            _safe_cell_text(reg.leader_degree or ""),
+            _safe_cell_text(reg.leader_department),
+            _safe_cell_text(reg.leader_year),
+            _safe_cell_text(reg.leader_gender or ""),
             reg.member_count,
-            members_summary,
-            reg.idea_title or reg.project_title or "",
-            reg.idea_summary or reg.project_synopsis or "",
-            reg.idea_description or "",
-            reg.idea_ppt_filename or "",
+            _safe_cell_text(members_summary),
+            _safe_cell_text(reg.idea_title or reg.project_title or ""),
+            _safe_cell_text(reg.idea_summary or reg.project_synopsis or ""),
+            _safe_cell_text(reg.idea_description or ""),
+            _safe_cell_text(reg.idea_ppt_filename or ""),
             reg.created_at.strftime("%Y-%m-%d %H:%M:%S") if reg.created_at else ""
         ])
 

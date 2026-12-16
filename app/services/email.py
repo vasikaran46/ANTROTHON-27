@@ -4,6 +4,7 @@ Sends confirmation emails after successful registration + payment.
 Uses Gmail SMTP with App Password authentication.
 """
 
+import html
 import smtplib
 import logging
 from email.mime.text import MIMEText
@@ -20,6 +21,12 @@ SITE_URL = "https://antrothon.vercel.app"
 def _build_html_body(leader_name: str, team_code: str, team_name: str, track: str) -> str:
     """Build the HTML email body with dynamic registration data."""
     wa_url = settings.get_whatsapp_url_for_track(track)
+    safe_leader_name = html.escape(leader_name or "")
+    safe_team_code = html.escape(team_code or "")
+    safe_team_name = html.escape(team_name or "")
+    safe_track = html.escape(track or "")
+    safe_wa_url = html.escape(wa_url or "", quote=True)
+    safe_instagram_url = html.escape(settings.INSTAGRAM_URL or "", quote=True)
     return f"""\
 <!DOCTYPE html>
 <html>
@@ -82,7 +89,7 @@ def _build_html_body(leader_name: str, team_code: str, team_name: str, track: st
   </div>
 
   <div class="body-content">
-    <p>Dear <strong>{leader_name}</strong>,</p>
+    <p>Dear <strong>{safe_leader_name}</strong>,</p>
     <p>Greetings from <strong>Patrician Institution's Innovation Council!</strong></p>
     <p>We are pleased to inform you that your registration for <strong>ANTROTHON'27 – 24-Hour National Level Inter-College Hackathon</strong> has been successfully completed.</p>
     <p>Thank you for taking the first step towards innovation! Your registration details have been recorded successfully.</p>
@@ -90,9 +97,9 @@ def _build_html_body(leader_name: str, team_code: str, team_name: str, track: st
     <h3 style="color: #1a237e; border-bottom: 2px solid #e0e0e0; padding-bottom: 6px;">Your Registration Details</h3>
     <table class="details-table">
       <tr><td>Event</td><td>ANTROTHON'27</td></tr>
-      <tr><td>Registration ID</td><td><strong>{team_code}</strong></td></tr>
-      <tr><td>Team Name</td><td><strong>{team_name}</strong></td></tr>
-      <tr><td>Track Selected</td><td><strong>{track}</strong></td></tr>
+      <tr><td>Registration ID</td><td><strong>{safe_team_code}</strong></td></tr>
+      <tr><td>Team Name</td><td><strong>{safe_team_name}</strong></td></tr>
+      <tr><td>Track Selected</td><td><strong>{safe_track}</strong></td></tr>
       <tr><td>Registration Status</td><td style="color: #2e7d32; font-weight: 600;">✅ Successfully Registered</td></tr>
     </table>
 
@@ -100,7 +107,7 @@ def _build_html_body(leader_name: str, team_code: str, team_name: str, track: st
     <div style="background: #e8f5e9; border: 2px solid #25D366; padding: 18px 20px; margin: 20px 0; border-radius: 6px; text-align: center;">
       <h3 style="color: #1b5e20; margin: 0 0 6px; font-size: 16px;">💬 Mandatory: Join Your Track's WhatsApp Community</h3>
       <p style="margin: 0 0 12px; font-size: 13px; color: #333;">All official announcements, briefing sessions, and finalist results will be posted in this group. All team members must join.</p>
-      <a href="{wa_url}" style="display: inline-block; background: #25D366; color: #060709; font-weight: 800; text-decoration: none; padding: 10px 24px; border-radius: 4px; font-size: 14px;">Join Track WhatsApp Group &rarr;</a>
+      <a href="{safe_wa_url}" style="display: inline-block; background: #25D366; color: #060709; font-weight: 800; text-decoration: none; padding: 10px 24px; border-radius: 4px; font-size: 14px;">Join Track WhatsApp Group &rarr;</a>
     </div>
 
     <div class="info-box">
@@ -124,7 +131,7 @@ def _build_html_body(leader_name: str, team_code: str, team_name: str, track: st
       </ul>
     </div>
 
-    <p>Stay connected with us for announcements and updates on our official Instagram: <a href="{settings.INSTAGRAM_URL}" style="color: #1e88e5; font-weight: 600; text-decoration: none;">@antrothon.pcas</a>.</p>
+    <p>Stay connected with us for announcements and updates on our official Instagram: <a href="{safe_instagram_url}" style="color: #1e88e5; font-weight: 600; text-decoration: none;">@antrothon.pcas</a>.</p>
     <p>We look forward to seeing your ideas turn into meaningful innovations!</p>
 
     <p style="margin-top: 24px;">

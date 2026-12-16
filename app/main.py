@@ -3,9 +3,11 @@ import json
 import logging
 import uuid
 import re
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, List
+from dotenv import load_dotenv
 
 from fastapi import FastAPI, Request, Form, Depends, HTTPException, status, Query, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, JSONResponse, FileResponse
@@ -34,7 +36,7 @@ app = FastAPI(
 )
 
 # Add session middleware for admin authentication
-app.add_middleware(SessionMiddleware, secret_key=settings.SECRET_KEY, max_age=86400)
+app.add_middleware(SessionMiddleware, secret_key=settings.SECRET_KEY, max_age=86400, same_site="lax")
 
 BASE_DIR = Path(__file__).resolve().parent
 import tempfile
@@ -218,8 +220,8 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
     leader_phone = str(data.get("leader_phone", "")).strip()
     leader_college = str(data.get("leader_college", "")).strip() or college_name
     leader_degree = str(data.get("leader_degree", "")).strip()
-    leader_department = str(data.get("leader_department", "")).strip() or "General"
-    leader_year = str(data.get("leader_year", "")).strip() or "1st Year"
+    leader_department = str(data.get("leader_department", "")).strip()
+    leader_year = str(data.get("leader_year", "")).strip()
     leader_gender = str(data.get("leader_gender", "")).strip()
     leader_id_number = str(data.get("leader_id_number", "")).strip()
 
@@ -233,12 +235,40 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             members_list = json.loads(members_list)
         except Exception:
             members_list = []
-
-    # Validate essential team & leader fields
-    if not (team_name and college_name and track and leader_name and leader_email and leader_phone and leader_degree and leader_gender):
+    if not isinstance(members_list, list):
         return JSONResponse(
             status_code=422,
-            content={"success": False, "message": "Please fill in Team Name, College Name, Track, Degree, Gender, and Team Leader credentials."}
+            content={"success": False, "message": "Invalid crew members payload."}
+        )
+
+    # Validate essential team & leader fields
+    if not (team_name and college_name and track and leader_name and leader_email and leader_phone and leader_degree and leader_gender and leader_year and leader_department):
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "All Team Specification and Team Leader fields (including Gender, Degree, Year of Study, and Department) are compulsory."}
+        )
+
+    ALLOWED_TRACKS = {
+        "Track 1: Human Safety, Rights & Empowerment",
+        "Track 2: Health, Education & Digital Innovation",
+        "Track 3: Sustainability & Smart Communities",
+    }
+    if track not in ALLOWED_TRACKS:
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Please select a valid Hackathon Track."}
+        )
+
+    leader_phone_digits = re.sub(r"\D", "", leader_phone)
+    if len(leader_phone_digits) < 10 or len(leader_phone_digits) > 15:
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Please provide a valid 10-digit Mobile Number for the Team Leader."}
+        )
+    if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", leader_email):
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Please provide a valid Email ID for the Team Leader."}
         )
 
     # Enforce case-insensitive unique team name
@@ -253,6 +283,10 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
                 "message": f"Team name '{team_name}' is already reserved by another team (team names are unique & case-insensitive). Please choose a different team name."
             }
         )
+
+    # Normalize CRLF line endings sent by browser FormData so limits match frontend textarea length
+    idea_summary = idea_summary.replace("\r\n", "\n")
+    idea_description = idea_description.replace("\r\n", "\n")
 
     # Validate Idea Submission fields
     if not idea_title:
@@ -299,23 +333,37 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             }
         )
 
-    # Clean and validate each crew member
+    # Clean and validate each crew member (all fields compulsory)
     cleaned_members = []
     for idx, m in enumerate(members_list, start=2):
         if not isinstance(m, dict):
-            continue
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": f"Invalid data submitted for Crew Member #{idx}."}
+            )
         m_name = str(m.get("name", "")).strip()
-        m_email = str(m.get("email", "")).strip()
+        m_email = str(m.get("email", "")).strip().lower()
         m_phone = str(m.get("phone", "")).strip()
         m_gender = str(m.get("gender", "")).strip()
         m_degree = str(m.get("degree", "")).strip()
-        m_dept = str(m.get("department", "")).strip() or "General"
-        m_year = str(m.get("year", "3rd Year")).strip()
+        m_dept = str(m.get("department", "")).strip()
+        m_year = str(m.get("year", "")).strip()
 
         if not (m_name and m_email and m_phone):
             return JSONResponse(
                 status_code=422,
                 content={"success": False, "message": f"Please provide Name, Email, and Mobile Number for Crew Member #{idx}."}
+            )
+        m_phone_digits = re.sub(r"\D", "", m_phone)
+        if len(m_phone_digits) < 10 or len(m_phone_digits) > 15:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": f"Please provide a valid 10-digit Mobile Number for Crew Member #{idx}."}
+            )
+        if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", m_email):
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": f"Please provide a valid Email ID for Crew Member #{idx}."}
             )
         if not m_gender:
             return JSONResponse(
@@ -326,6 +374,16 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             return JSONResponse(
                 status_code=422,
                 content={"success": False, "message": f"Please select Degree for Crew Member #{idx}."}
+            )
+        if not m_year:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": f"Please select Year of Study for Crew Member #{idx}."}
+            )
+        if not m_dept:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": f"Please provide Department / Branch for Crew Member #{idx}."}
             )
 
         cleaned_members.append({
@@ -341,39 +399,100 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         })
     members_list = cleaned_members
 
-    # Generate unique team code: ANTRO-27-XXXX
+    # Validate compulsory Idea Presentation upload before touching Google Drive or DB
+    idea_drive_link = str(data.get("idea_drive_link", "")).strip()
+    if idea_drive_link and not idea_drive_link.lower().startswith(("https://", "http://")):
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Presentation link must start with https:// or http://."}
+        )
+    has_ppt_file = bool(idea_ppt_file and hasattr(idea_ppt_file, "filename") and idea_ppt_file.filename)
+    ppt_bytes = None
+    ppt_ext = None
+    ppt_raw_filename = None
+
+    if has_ppt_file:
+        ppt_raw_filename = idea_ppt_file.filename
+        ppt_ext = Path(ppt_raw_filename).suffix.lower()
+        if ppt_ext not in [".ppt", ".pptx", ".pdf"]:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Idea Presentation must be in .pptx, .ppt, or .pdf format."}
+            )
+        ppt_bytes = await idea_ppt_file.read()
+        if not ppt_bytes or len(ppt_bytes) == 0:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Uploaded Idea Presentation file is empty. Please upload a valid file."}
+            )
+        if len(ppt_bytes) > 10 * 1024 * 1024:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Idea Presentation file size exceeds maximum limit of 10MB."}
+            )
+    elif not idea_drive_link:
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Idea Presentation file (.pptx, .ppt, or .pdf) upload is compulsory."}
+        )
+
+    # Validate compulsory Payment UTR & Payment Screenshot for direct payment modes
+    upi_transaction_id = str(data.get("upi_transaction_id", "")).strip()
+    has_screenshot_file = bool(payment_screenshot_file and hasattr(payment_screenshot_file, "filename") and payment_screenshot_file.filename)
+    screenshot_bytes = None
+    s_ext = None
+    raw_s_filename = None
+
+    if settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
+        if not upi_transaction_id or len(upi_transaction_id) < 6 or not re.search(r"[A-Za-z0-9]", upi_transaction_id):
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Transaction Reference ID / UTR Number is compulsory (minimum 6 characters)."}
+            )
+        if not has_screenshot_file:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Payment Screenshot (Receipt) upload is compulsory."}
+            )
+
+    if has_screenshot_file:
+        raw_s_filename = payment_screenshot_file.filename
+        s_ext = Path(raw_s_filename).suffix.lower()
+        if s_ext not in [".png", ".jpg", ".jpeg", ".webp", ".pdf"]:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Payment Screenshot must be in .png, .jpg, .jpeg, .webp, or .pdf format."}
+            )
+        screenshot_bytes = await payment_screenshot_file.read()
+        if not screenshot_bytes or len(screenshot_bytes) == 0:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Uploaded Payment Screenshot file is empty. Please upload a valid receipt."}
+            )
+        if len(screenshot_bytes) > 10 * 1024 * 1024:
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "Payment Screenshot file size exceeds maximum limit of 10MB."}
+            )
+
+    # Generate unique team code: ANTRO-27-XXXX (guaranteed unique)
     count_today = db.query(Registration).count() + 101
-    random_suffix = uuid.uuid4().hex[:4].upper()
-    team_code = f"ANTRO-27-{count_today:03d}-{random_suffix}"
+    team_code = f"ANTRO-27-{count_today:03d}-{secrets.token_hex(2).upper()}"
+    while db.query(Registration).filter(Registration.team_code == team_code).first():
+        team_code = f"ANTRO-27-{count_today:03d}-{secrets.token_hex(3).upper()}"
 
     # Handle Idea PPT upload & Cloud / Drive storage
     ppt_filename = None
     ppt_disk_path = None
 
-    idea_drive_link = str(data.get("idea_drive_link", "")).strip()
     if idea_drive_link:
         ppt_filename = "Google Drive Presentation"
         ppt_disk_path = idea_drive_link
 
-    if idea_ppt_file and hasattr(idea_ppt_file, "filename") and idea_ppt_file.filename:
-        filename = idea_ppt_file.filename
-        ext = Path(filename).suffix.lower()
-        if ext not in [".ppt", ".pptx", ".pdf"]:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "message": "Idea Presentation must be in .pptx, .ppt, or .pdf format."}
-            )
-        
-        file_bytes = await idea_ppt_file.read()
-        if len(file_bytes) > 10 * 1024 * 1024:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "message": "Idea Presentation file size exceeds maximum limit of 10MB."}
-            )
-
-        safe_name = re.sub(r"[^a-zA-Z0-9_\.-]", "_", filename)
+    if has_ppt_file and ppt_bytes is not None:
+        safe_name = re.sub(r"[^a-zA-Z0-9_\.-]", "_", ppt_raw_filename)
         saved_filename = f"{team_code}_{safe_name}"
-        ppt_filename = filename
+        ppt_filename = ppt_raw_filename
         ppt_disk_path = f"/static/uploads/ppt/{saved_filename}"
 
         save_path = None
@@ -381,7 +500,7 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             UPLOAD_PPT_DIR.mkdir(parents=True, exist_ok=True)
             save_path = UPLOAD_PPT_DIR / saved_filename
             with open(save_path, "wb") as f:
-                f.write(file_bytes)
+                f.write(ppt_bytes)
         except Exception as write_err:
             logger.warning("Local disk write skipped (serverless environment): %s", write_err)
             try:
@@ -390,7 +509,7 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
                 tmp_dir.mkdir(parents=True, exist_ok=True)
                 save_path = tmp_dir / saved_filename
                 with open(save_path, "wb") as f:
-                    f.write(file_bytes)
+                    f.write(ppt_bytes)
             except Exception:
                 save_path = None
 
@@ -398,13 +517,13 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         try:
             from app.services.gdrive import gdrive_service
             mime_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            if ext == ".pdf":
+            if ppt_ext == ".pdf":
                 mime_type = "application/pdf"
-            elif ext == ".ppt":
+            elif ppt_ext == ".ppt":
                 mime_type = "application/vnd.ms-powerpoint"
             
             upload_success, drive_res, file_id = gdrive_service.upload_file(
-                file_bytes=file_bytes,
+                file_bytes=ppt_bytes,
                 filename=saved_filename,
                 mime_type=mime_type
             )
@@ -432,58 +551,54 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
     payment_screenshot_url = None
     payment_screenshot_filename = None
 
-    if payment_screenshot_file and hasattr(payment_screenshot_file, "filename") and payment_screenshot_file.filename:
+    if has_screenshot_file and screenshot_bytes is not None:
         try:
-            screenshot_bytes = await payment_screenshot_file.read()
-            if screenshot_bytes and len(screenshot_bytes) > 0:
-                raw_s_filename = payment_screenshot_file.filename
-                clean_s_filename = re.sub(r'[^a-zA-Z0-9_\.-]', '_', raw_s_filename)
-                saved_s_filename = f"{team_code}_Payment_Receipt_{clean_s_filename}"
-                s_ext = Path(raw_s_filename).suffix.lower()
+            clean_s_filename = re.sub(r'[^a-zA-Z0-9_\.-]', '_', raw_s_filename)
+            saved_s_filename = f"{team_code}_Payment_Receipt_{clean_s_filename}"
 
-                s_mime = "image/jpeg"
-                if s_ext == ".png":
-                    s_mime = "image/png"
-                elif s_ext == ".webp":
-                    s_mime = "image/webp"
-                elif s_ext == ".pdf":
-                    s_mime = "application/pdf"
+            s_mime = "image/jpeg"
+            if s_ext == ".png":
+                s_mime = "image/png"
+            elif s_ext == ".webp":
+                s_mime = "image/webp"
+            elif s_ext == ".pdf":
+                s_mime = "application/pdf"
 
-                # Check destination folder for payment screenshots (dynamically reload from .env)
-                load_dotenv(BASE_DIR / ".env", override=True)
-                target_payment_folder = (
-                    os.getenv("GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
-                    or getattr(settings, "GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
-                    or settings.GOOGLE_DRIVE_FOLDER_ID
-                )
+            # Check destination folder for payment screenshots (dynamically reload local .env if present)
+            env_file = BASE_DIR.parent / ".env"
+            if env_file.exists():
+                load_dotenv(env_file, override=True)
+            target_payment_folder = (
+                os.getenv("GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
+                or getattr(settings, "GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
+                or settings.GOOGLE_DRIVE_FOLDER_ID
+            )
 
-                # Upload directly to user's Google Drive
-                from app.services.gdrive import gdrive_service
-                s_upload_ok, s_drive_res, s_file_id = gdrive_service.upload_file(
-                    file_bytes=screenshot_bytes,
-                    filename=saved_s_filename,
-                    mime_type=s_mime,
-                    folder_id=target_payment_folder
-                )
-                if s_upload_ok:
-                    payment_screenshot_url = s_drive_res
+            # Upload directly to user's Google Drive
+            from app.services.gdrive import gdrive_service
+            s_upload_ok, s_drive_res, s_file_id = gdrive_service.upload_file(
+                file_bytes=screenshot_bytes,
+                filename=saved_s_filename,
+                mime_type=s_mime,
+                folder_id=target_payment_folder
+            )
+            if s_upload_ok:
+                payment_screenshot_url = s_drive_res
+                payment_screenshot_filename = saved_s_filename
+                logger.info("[+] Payment screenshot uploaded to Google Drive (%s): %s", target_payment_folder, s_drive_res)
+            else:
+                logger.warning("[!] Google Drive screenshot upload note (%s), storing local fallback", s_drive_res)
+                try:
+                    receipt_dir = BASE_DIR / "static" / "uploads" / "receipts"
+                    receipt_dir.mkdir(parents=True, exist_ok=True)
+                    with open(receipt_dir / saved_s_filename, "wb") as rf:
+                        rf.write(screenshot_bytes)
+                    payment_screenshot_url = f"/static/uploads/receipts/{saved_s_filename}"
                     payment_screenshot_filename = saved_s_filename
-                    logger.info("[+] Payment screenshot uploaded to Google Drive (%s): %s", target_payment_folder, s_drive_res)
-                else:
-                    logger.warning("[!] Google Drive screenshot upload note (%s), storing local fallback", s_drive_res)
-                    try:
-                        receipt_dir = BASE_DIR / "static" / "uploads" / "receipts"
-                        receipt_dir.mkdir(parents=True, exist_ok=True)
-                        with open(receipt_dir / saved_s_filename, "wb") as rf:
-                            rf.write(screenshot_bytes)
-                        payment_screenshot_url = f"/static/uploads/receipts/{saved_s_filename}"
-                        payment_screenshot_filename = saved_s_filename
-                    except Exception as s_save_err:
-                        logger.error("Failed to save receipt locally: %s", s_save_err)
+                except Exception as s_save_err:
+                    logger.error("Failed to save receipt locally: %s", s_save_err)
         except Exception as s_err:
             logger.error("Error processing payment screenshot upload: %s", s_err)
-
-    upi_transaction_id = str(data.get("upi_transaction_id", "")).strip()
 
     if settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
         # Direct Bank Transfer / UPI QR Code Payment Mode (College Authorized)
@@ -512,7 +627,7 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             amount_paid=settings.REGISTRATION_FEE_INR,
             payment_status="paid",
             payment_mode=settings.PAYMENT_MODE,
-            razorpay_payment_id=upi_transaction_id or ("BANK_VERIFIED" if settings.PAYMENT_MODE == "bank_transfer" else "UPI_VERIFIED"),
+            razorpay_payment_id=upi_transaction_id,
             payment_timestamp=datetime.utcnow(),
             payment_screenshot_filename=payment_screenshot_filename,
             payment_screenshot_url=payment_screenshot_url,
@@ -655,7 +770,18 @@ async def api_verify_payment(request: Request, db: Session = Depends(get_db)):
     if not reg:
         return JSONResponse(status_code=404, content={"success": False, "message": "Team registration not found."})
 
-    is_valid = payment_service.verify_payment(order_id, payment_id, signature)
+    if reg.payment_status == "paid":
+        return {
+            "success": True,
+            "message": "Payment already verified!",
+            "team_code": team_code,
+            "redirect_url": f"/confirmation/{team_code}"
+        }
+
+    if reg.razorpay_order_id and order_id != reg.razorpay_order_id:
+        return JSONResponse(status_code=400, content={"success": False, "message": "Order ID does not match this registration."})
+
+    is_valid = payment_service.verify_payment(order_id or "", payment_id or "", signature or "")
     if not is_valid:
         reg.payment_status = "failed"
         db.commit()
@@ -727,12 +853,14 @@ async def admin_login_submit(
     username: str = Form(...),
     password: str = Form(...)
 ):
-    if username == settings.ADMIN_USERNAME and password == settings.ADMIN_PASSWORD:
+    valid_user = secrets.compare_digest(username.encode("utf-8"), settings.ADMIN_USERNAME.encode("utf-8"))
+    valid_pass = secrets.compare_digest(password.encode("utf-8"), settings.ADMIN_PASSWORD.encode("utf-8"))
+    if valid_user and valid_pass:
         request.session["admin_logged_in"] = True
         return RedirectResponse("/admin", status_code=status.HTTP_302_FOUND)
     
     context = get_base_context(request)
-    context["error"] = "ACCESS DENIED: Invalid Cyberdyne Security Credentials."
+    context["error"] = "Invalid username or password. Please try again."
     return templates.TemplateResponse(request=request, name="admin/login.html", context=context, status_code=401)
 
 @app.get("/admin/logout")
@@ -767,6 +895,7 @@ async def admin_dashboard(
             (Registration.team_name.ilike(search_fmt)) |
             (Registration.team_code.ilike(search_fmt)) |
             (Registration.leader_name.ilike(search_fmt)) |
+            (Registration.college_name.ilike(search_fmt)) |
             (Registration.leader_college.ilike(search_fmt)) |
             (Registration.leader_email.ilike(search_fmt))
         )
@@ -829,7 +958,10 @@ async def update_registration_status(
     if not reg:
         raise HTTPException(status_code=404, detail="Registration not found")
 
+    allowed_statuses = {"submitted", "under_review", "shortlisted_finalist", "waitlist", "rejected"}
     if new_status:
+        if new_status not in allowed_statuses:
+            raise HTTPException(status_code=422, detail="Invalid registration status.")
         reg.status = new_status
     if admin_notes is not None:
         reg.admin_notes = admin_notes
@@ -894,12 +1026,23 @@ async def edit_registration_api(
         "status", "admin_notes", "payment_status"
     ]
 
+    if "idea_ppt_path" in data:
+        ppt_path_val = str(data.get("idea_ppt_path") or "").strip()
+        if ppt_path_val and not (ppt_path_val.startswith("/") or ppt_path_val.lower().startswith(("https://", "http://"))):
+            return JSONResponse(
+                status_code=422,
+                content={"success": False, "message": "PPT link must be a valid http(s):// URL or local /static path."}
+            )
+
     for field in editable_fields:
         if field in data:
             val = data[field]
             if isinstance(val, str):
                 val = val.strip()
             setattr(reg, field, val)
+
+    if "college_name" in data and "leader_college" not in data and reg.college_name:
+        reg.leader_college = reg.college_name
 
     if "amount_paid" in data and data["amount_paid"] is not None:
         try:
@@ -921,7 +1064,7 @@ async def edit_registration_api(
                 "college": (m.get("college") or data.get("college_name") or reg.college_name or "").strip(),
                 "degree": (m.get("degree") or "").strip(),
                 "department": (m.get("department") or "").strip(),
-                "year": (m.get("year") or "3rd Year").strip(),
+                "year": (m.get("year") or "").strip(),
                 "gender": (m.get("gender") or "").strip(),
             })
         reg.set_members(cleaned_members)
@@ -973,8 +1116,10 @@ async def edit_registration_api(
     }
 
 @app.get("/api/admin/test-gdrive")
-async def test_gdrive_upload_api():
+async def test_gdrive_upload_api(request: Request):
     """Diagnostic tool: Uploads a tiny test file to verify Google Drive Webhook."""
+    if not get_current_admin(request):
+        raise HTTPException(status_code=401, detail="Unauthorized")
     from app.services.gdrive import gdrive_service
     test_content = b"ANTROTHON'27 Google Drive Diagnostic Probe - OK!"
     success, res_msg, file_id = gdrive_service.upload_file(
@@ -1113,15 +1258,16 @@ async def delete_registration_api(
     team_name = reg.team_name
     team_code = reg.team_code
 
-    # Clean up uploaded PPT file if it exists on disk
-    if reg.idea_ppt_path:
-        try:
-            clean_rel = reg.idea_ppt_path.lstrip("/").replace("static/", "", 1)
-            full_path = BASE_DIR / "static" / clean_rel
-            if full_path.exists() and full_path.is_file():
-                full_path.unlink()
-        except Exception as e:
-            logger.warning(f"Failed to delete attached PPT for team {team_code}: {e}")
+    # Clean up uploaded PPT & receipt files if they exist locally on disk
+    for file_url in (reg.idea_ppt_path, reg.payment_screenshot_url):
+        if file_url and file_url.startswith("/static/uploads/"):
+            try:
+                clean_rel = file_url.lstrip("/").replace("static/", "", 1)
+                full_path = BASE_DIR / "static" / clean_rel
+                if full_path.exists() and full_path.is_file():
+                    full_path.unlink()
+            except Exception as e:
+                logger.warning(f"Failed to delete local uploaded file for team {team_code}: {e}")
 
     db.delete(reg)
     db.commit()

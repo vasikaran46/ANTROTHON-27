@@ -193,7 +193,7 @@
                 <strong style="color:#fff;">{{ r.leader_name }}</strong><br>
                 <small style="color:var(--term-steel);">{{ r.leader_phone }} | {{ r.leader_email }}</small>
               </td>
-              <td style="max-width:180px; font-size:13px;">{{ r.leader_college }}</td>
+              <td style="max-width:180px; font-size:13px;">{{ r.college_name or r.leader_college }}</td>
               <td style="text-align:center;"><span class="term-badge" style="font-size:10px;">{{ r.member_count }}</span></td>
               <td>
                 <span class="status-badge {{ 'paid' if r.payment_status == 'paid' else 'pending' }}">
@@ -512,7 +512,7 @@
           <div class="form-group">
             <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">
               PPT Link / Google Drive Link
-              <a id="edit-ppt-test-link" href="#" target="_blank" style="margin-left:8px; color:var(--term-cyan); text-decoration:underline; font-size:10px; display:none;">Open URL &#8599;</a>
+              <a id="edit-ppt-test-link" href="#" target="_blank" rel="noopener noreferrer" style="margin-left:8px; color:var(--term-cyan); text-decoration:underline; font-size:10px; display:none;">Open URL &#8599;</a>
             </label>
             <input type="text" id="edit-ppt-path" class="form-control" style="font-size:12px; width:100%; box-sizing:border-box;" placeholder="https://drive.google.com/...">
           </div>
@@ -619,5 +619,5 @@
     registrationFeeInr: {{ settings.REGISTRATION_FEE_INR }}
   };
 </script>
-<script src="/static/js/admin.js?v=25"></script>
+<script src="/static/js/admin.js?v=26"></script>
 {% endblock %}

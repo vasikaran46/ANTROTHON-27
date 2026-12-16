@@ -26,7 +26,7 @@ for (let i = 2; i <= MIN_TEAM_MEMBERS; i++) {
     gender: '',
     degree: '',
     department: '',
-    year: '3rd Year'
+    year: ''
   });
 }
 
@@ -48,7 +48,7 @@ function renderMembersContainer() {
     
     card.innerHTML = `
       <div class="member-card-header">
-        <span class="member-badge-title">CREW MEMBER #${memberNum} ${isOptional ? '(OPTIONAL UNIT)' : '(REQUIRED UNIT)'}</span>
+        <span class="member-badge-title">CREW MEMBER #${memberNum} ${isOptional ? '(4TH MEMBER — ALL FIELDS REQUIRED)' : '(REQUIRED UNIT)'}</span>
         ${membersList.length > (MIN_TEAM_MEMBERS - 1) ? `
           <button type="button" class="btn-remove-member" onclick="removeMember(${idx})">
             ✕ REMOVE
@@ -102,9 +102,10 @@ function renderMembersContainer() {
         <div class="form-group">
           <label class="form-label">Year of Study <span class="required">*</span></label>
           <select class="form-control" data-idx="${idx}" data-field="year" required>
+            <option value="">-- Select Year of Study --</option>
             <option value="1st Year" ${m.year === '1st Year' ? 'selected' : ''}>1st Year</option>
             <option value="2nd Year" ${m.year === '2nd Year' ? 'selected' : ''}>2nd Year</option>
-            <option value="3rd Year" ${m.year === '3rd Year' || !m.year ? 'selected' : ''}>3rd Year</option>
+            <option value="3rd Year" ${m.year === '3rd Year' ? 'selected' : ''}>3rd Year</option>
             <option value="4th Year" ${m.year === '4th Year' ? 'selected' : ''}>4th Year</option>
           </select>
           <span class="form-hint">Current academic year of study.</span>
@@ -178,7 +179,7 @@ function addMember() {
     gender: '',
     degree: '',
     department: '',
-    year: '3rd Year'
+    year: ''
   });
   renderMembersContainer();
   if (window.cyberAudio) window.cyberAudio.playTargetLock();
@@ -326,13 +327,7 @@ function setupTeamNameValidator() {
   });
 }
 
-// Step navigation
-async function goToStep(step) {
-  if (step > currentStep) {
-    const isValid = await validateCurrentStep(currentStep);
-    if (!isValid) return;
-  }
-
+function setActiveStepUI(step) {
   currentStep = step;
   document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
   document.getElementById(`form-step-${step}`)?.classList.add('active');
@@ -351,6 +346,41 @@ async function goToStep(step) {
       node.classList.add('completed');
     }
   });
+}
+
+function focusFieldOnStep(stepNum, elOrSelector) {
+  if (currentStep !== stepNum) {
+    setActiveStepUI(stepNum);
+  }
+  const el = typeof elOrSelector === 'string' ? document.querySelector(elOrSelector) : elOrSelector;
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    try { el.focus(); } catch (e) {}
+  }
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((email || '').trim());
+}
+
+function isValidPhone(phone) {
+  const digits = (phone || '').replace(/\D/g, '');
+  return digits.length >= 10 && digits.length <= 15;
+}
+
+// Step navigation (validates every intermediate step cleanly so no required step can be skipped)
+async function goToStep(step) {
+  if (step > currentStep) {
+    for (let s = currentStep; s < step; s++) {
+      if (s !== currentStep) {
+        setActiveStepUI(s);
+      }
+      const isValid = await validateCurrentStep(s);
+      if (!isValid) return;
+    }
+  }
+
+  setActiveStepUI(step);
 
   if (step === 3) {
     populateReviewSummary();
@@ -370,22 +400,22 @@ function validateDirectPaymentInputs(onResetButton) {
   const screenshotInput = document.getElementById('payment_screenshot');
   const screenshotToUpload = selectedScreenshotFile || (screenshotInput && screenshotInput.files ? screenshotInput.files[0] : null);
 
-  if (isDirectPaymentMode()) {
+  if (isDirectPaymentMode() || upiInput || screenshotInput) {
     const isBank = window.APP_CONFIG && window.APP_CONFIG.paymentMode === 'bank_transfer';
-    if (!upiVal || upiVal.length < 6) {
+    if (!upiVal || upiVal.length < 6 || !/[A-Za-z0-9]/.test(upiVal)) {
       alert(isBank
-        ? 'Please enter your Transaction Reference ID / UTR Number after completing the bank transfer.'
-        : 'Please enter your 12-digit UPI Transaction ID / UTR Number after completing payment.');
+        ? 'Transaction Reference ID / UTR Number is compulsory (minimum 6 characters) after completing the bank transfer.'
+        : '12-Digit UPI Transaction ID / UTR Number is compulsory (minimum 6 characters) after completing payment.');
       if (onResetButton) onResetButton();
-      upiInput?.focus();
+      focusFieldOnStep(3, upiInput);
       return { valid: false, utr: upiVal, screenshot: screenshotToUpload };
     }
-    if (!screenshotToUpload) {
+    if (!screenshotToUpload || screenshotToUpload.size === 0) {
       alert(isBank
-        ? 'Please upload your Payment Screenshot / Receipt to verify your bank transfer.'
-        : 'Please upload your Payment Screenshot (GPay / PhonePe / Paytm receipt) to verify your registration.');
+        ? 'Payment Screenshot / Receipt upload is compulsory to verify your bank transfer.'
+        : 'Payment Screenshot upload (GPay / PhonePe / Paytm receipt) is compulsory to verify your registration.');
       if (onResetButton) onResetButton();
-      document.getElementById('screenshot-drop-zone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      focusFieldOnStep(3, '#screenshot-drop-zone');
       return { valid: false, utr: upiVal, screenshot: screenshotToUpload };
     }
   }
@@ -405,7 +435,7 @@ async function validateCurrentStep(step) {
 
     if (!teamName) {
       alert('Please enter your Team Name.');
-      teamNameInput?.focus();
+      focusFieldOnStep(1, teamNameInput);
       return false;
     }
 
@@ -413,82 +443,106 @@ async function validateCurrentStep(step) {
     const isAvailable = await verifyTeamName(teamName);
     if (!isAvailable) {
       alert(`Team name "${teamName}" is already taken by another team.\n\nTeam names must be strictly unique (case-insensitive) so that any miscommunication will not occur. Please enter a different team name.`);
-      teamNameInput?.focus();
+      focusFieldOnStep(1, teamNameInput);
       return false;
     }
 
     if (!collegeName) {
       alert('Please enter your College / Institution Name.');
-      document.getElementById('college_name')?.focus();
+      focusFieldOnStep(1, '#college_name');
       return false;
     }
     if (!track) {
       alert('Please select an Operational Hackathon Track.');
-      document.getElementById('track')?.focus();
+      focusFieldOnStep(1, '#track');
       return false;
     }
     if (!leaderName) {
       alert('Please enter the Team Leader Name.');
-      document.getElementById('leader_name')?.focus();
+      focusFieldOnStep(1, '#leader_name');
       return false;
     }
-    if (!leaderPhone || leaderPhone.length < 10) {
+    if (!isValidPhone(leaderPhone)) {
       alert('Please provide a valid 10-digit Mobile Number for the Team Leader.');
-      document.getElementById('leader_phone')?.focus();
+      focusFieldOnStep(1, '#leader_phone');
       return false;
     }
-    if (!leaderEmail || !leaderEmail.includes('@')) {
+    if (!isValidEmail(leaderEmail)) {
       alert('Please provide a valid Email Address for the Team Leader.');
-      document.getElementById('leader_email')?.focus();
+      focusFieldOnStep(1, '#leader_email');
       return false;
     }
 
     const leaderDegree = document.getElementById('leader_degree')?.value;
     const leaderDepartment = document.getElementById('leader_department')?.value.trim();
+    const leaderYear = document.getElementById('leader_year')?.value;
     const leaderGender = document.getElementById('leader_gender')?.value;
 
-    if (!leaderDegree) {
-      alert('Please select Degree for the Team Leader.');
-      document.getElementById('leader_degree')?.focus();
-      return false;
-    }
     if (!leaderGender) {
       alert('Please select Gender for the Team Leader.');
-      document.getElementById('leader_gender')?.focus();
+      focusFieldOnStep(1, '#leader_gender');
+      return false;
+    }
+    if (!leaderDegree) {
+      alert('Please select Degree for the Team Leader.');
+      focusFieldOnStep(1, '#leader_degree');
+      return false;
+    }
+    if (!leaderYear) {
+      alert('Please select Year of Study for the Team Leader.');
+      focusFieldOnStep(1, '#leader_year');
       return false;
     }
     if (!leaderDepartment) {
       alert('Please enter Department / Branch for the Team Leader.');
-      document.getElementById('leader_department')?.focus();
+      focusFieldOnStep(1, '#leader_department');
       return false;
     }
 
-    // Validate mandatory crew members
+    const totalUnits = 1 + membersList.length;
+    if (totalUnits < MIN_TEAM_MEMBERS || totalUnits > MAX_TEAM_MEMBERS) {
+      alert(`Team size must be between ${MIN_TEAM_MEMBERS} and ${MAX_TEAM_MEMBERS} members.`);
+      focusFieldOnStep(1, '#members-container');
+      return false;
+    }
+
+    // Validate all crew members completely
     for (let i = 0; i < membersList.length; i++) {
       const m = membersList[i];
       const memberNum = i + 2;
-      if (!m.name) {
+      if (!(m.name || '').trim()) {
         alert(`Please enter the Full Name for Crew Member #${memberNum}.`);
+        focusFieldOnStep(1, `#member-card-${memberNum} [data-field="name"]`);
         return false;
       }
-      if (!m.phone || m.phone.length < 10) {
+      if (!isValidPhone(m.phone)) {
         alert(`Please enter a valid 10-digit Mobile Number for Crew Member #${memberNum}.`);
+        focusFieldOnStep(1, `#member-card-${memberNum} [data-field="phone"]`);
         return false;
       }
-      if (!m.email || !m.email.includes('@')) {
+      if (!isValidEmail(m.email)) {
         alert(`Please enter a valid Email ID for Crew Member #${memberNum}.`);
+        focusFieldOnStep(1, `#member-card-${memberNum} [data-field="email"]`);
         return false;
       }
-      if (!m.gender) {
+      if (!(m.gender || '').trim()) {
         alert(`Please select Gender for Crew Member #${memberNum}.`);
+        focusFieldOnStep(1, `#member-card-${memberNum} [data-field="gender"]`);
         return false;
       }
-      if (!m.degree) {
+      if (!(m.degree || '').trim()) {
         alert(`Please select Degree for Crew Member #${memberNum}.`);
+        focusFieldOnStep(1, `#member-card-${memberNum} [data-field="degree"]`);
         return false;
       }
-      if (!m.department) {
+      if (!(m.year || '').trim()) {
+        alert(`Please select Year of Study for Crew Member #${memberNum}.`);
+        focusFieldOnStep(1, `#member-card-${memberNum} [data-field="year"]`);
+        return false;
+      }
+      if (!(m.department || '').trim()) {
         alert(`Please enter Department / Branch for Crew Member #${memberNum}.`);
+        focusFieldOnStep(1, `#member-card-${memberNum} [data-field="department"]`);
         return false;
       }
     }
@@ -499,40 +553,42 @@ async function validateCurrentStep(step) {
 
     if (!ideaTitle) {
       alert('Please provide an Idea Title.');
-      document.getElementById('idea_title')?.focus();
+      focusFieldOnStep(2, '#idea_title');
       return false;
     }
     if (ideaTitle.length > 100) {
       alert(`Idea Title exceeds 100 characters limit (Current: ${ideaTitle.length}). Please shorten it.`);
-      document.getElementById('idea_title')?.focus();
+      focusFieldOnStep(2, '#idea_title');
       return false;
     }
 
     if (!ideaSummary) {
       alert('Please provide an Abstract / Summary of your proposal.');
-      document.getElementById('idea_summary')?.focus();
+      focusFieldOnStep(2, '#idea_summary');
       return false;
     }
     if (ideaSummary.length > 10000) {
       alert(`Abstract exceeds 10,000 characters limit (Current: ${ideaSummary.length}).`);
-      document.getElementById('idea_summary')?.focus();
+      focusFieldOnStep(2, '#idea_summary');
       return false;
     }
 
     if (!ideaDesc) {
       alert('Please provide an Idea Description.');
-      document.getElementById('idea_description')?.focus();
+      focusFieldOnStep(2, '#idea_description');
       return false;
     }
     if (ideaDesc.length > 50000) {
       alert(`Idea Description exceeds 50,000 characters limit (Current: ${ideaDesc.length}).`);
-      document.getElementById('idea_description')?.focus();
+      focusFieldOnStep(2, '#idea_description');
       return false;
     }
 
     const pptInput = document.getElementById('idea_ppt');
-    if (!selectedPptFile && (!pptInput || !pptInput.files || pptInput.files.length === 0)) {
+    const pptFile = selectedPptFile || (pptInput && pptInput.files ? pptInput.files[0] : null);
+    if (!pptFile || pptFile.size === 0) {
       alert('Please upload your Idea Presentation file (.pptx, .ppt, or .pdf).');
+      focusFieldOnStep(2, '#file-drop-zone');
       return false;
     }
   } else if (step === 3) {
@@ -558,8 +614,19 @@ function handleFileSelection(file) {
   const labelEl = document.getElementById('file-upload-label');
   const infoEl = document.getElementById('file-upload-info');
   const dropZone = document.getElementById('file-drop-zone');
+  const fileInput = document.getElementById('idea_ppt');
 
   if (!file) return;
+
+  const resetFileUI = () => {
+    dropZone?.classList.remove('has-file');
+    selectedPptFile = null;
+    if (fileInput) fileInput.value = '';
+    if (labelEl) labelEl.textContent = 'Click to Browse or Drag & Drop Presentation File';
+    if (infoEl) infoEl.innerHTML = 'Formats: <strong>.pptx, .ppt, .pdf</strong> &bull; Size: <strong>Up to 10MB</strong> &bull; Direct Google Drive Storage';
+    const sumPptEl = document.getElementById('sum-ppt-file');
+    if (sumPptEl) sumPptEl.textContent = 'None attached';
+  };
 
   const validExtensions = ['.ppt', '.pptx', '.pdf'];
   const ext = '.' + file.name.split('.').pop().toLowerCase();
@@ -569,8 +636,16 @@ function handleFileSelection(file) {
       errorEl.textContent = 'Invalid file format. Please upload a .pptx, .ppt, or .pdf presentation.';
       errorEl.style.display = 'block';
     }
-    dropZone?.classList.remove('has-file');
-    selectedPptFile = null;
+    resetFileUI();
+    return;
+  }
+
+  if (file.size === 0) {
+    if (errorEl) {
+      errorEl.textContent = 'Uploaded presentation file is empty. Please choose a valid file.';
+      errorEl.style.display = 'block';
+    }
+    resetFileUI();
     return;
   }
 
@@ -581,8 +656,7 @@ function handleFileSelection(file) {
       errorEl.textContent = `File size (${formatBytes(file.size)}) exceeds the maximum allowed limit of 10MB.`;
       errorEl.style.display = 'block';
     }
-    dropZone?.classList.remove('has-file');
-    selectedPptFile = null;
+    resetFileUI();
     return;
   }
 
@@ -590,10 +664,10 @@ function handleFileSelection(file) {
   selectedPptFile = file;
 
   if (labelEl) labelEl.textContent = `Attached: ${file.name}`;
-  if (infoEl) infoEl.textContent = `Size: ${formatBytes(file.size)} &bull; Ready for upload`;
+  if (infoEl) infoEl.textContent = `Size: ${formatBytes(file.size)} • Ready for upload`;
   dropZone?.classList.add('has-file');
 
-  if (window.cyberAudio) window.cyberAudio.playClick();
+  if (typeof cyberAudio !== 'undefined') cyberAudio.playTargetLock();
 }
 
 function setupCharacterCounters() {
@@ -656,10 +730,14 @@ function setupFileUpload() {
       e.preventDefault();
       dropZone.classList.remove('drag-over');
       if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        try { fileInput.files = e.dataTransfer.files; } catch (err) {}
         handleFileSelection(e.dataTransfer.files[0]);
-        fileInput.files = e.dataTransfer.files;
       }
     });
+  }
+
+  if (fileInput.files && fileInput.files[0]) {
+    handleFileSelection(fileInput.files[0]);
   }
 
   setupScreenshotUpload();
@@ -670,8 +748,23 @@ function handleScreenshotSelection(file) {
   const labelEl = document.getElementById('screenshot-upload-label');
   const infoEl = document.getElementById('screenshot-upload-info');
   const dropZone = document.getElementById('screenshot-drop-zone');
+  const fileInput = document.getElementById('payment_screenshot');
+  const sumScreenEl = document.getElementById('sum-screenshot-file');
 
   if (!file) return;
+
+  const resetScreenshotUI = () => {
+    dropZone?.classList.remove('has-file');
+    if (dropZone) dropZone.style.borderColor = 'var(--term-green)';
+    selectedScreenshotFile = null;
+    if (fileInput) fileInput.value = '';
+    if (labelEl) labelEl.textContent = 'Click to Browse or Drag & Drop Screenshot';
+    if (infoEl) infoEl.innerHTML = 'PNG, JPG, WEBP, or PDF &bull; Saved directly to Google Drive for jury review';
+    if (sumScreenEl) {
+      sumScreenEl.textContent = 'Required — Upload Below';
+      sumScreenEl.style.color = 'var(--term-amber)';
+    }
+  };
 
   const validExtensions = ['.png', '.jpg', '.jpeg', '.webp', '.pdf'];
   const ext = '.' + file.name.split('.').pop().toLowerCase();
@@ -681,8 +774,16 @@ function handleScreenshotSelection(file) {
       errorEl.textContent = 'Invalid format. Please upload an image (.png, .jpg, .webp) or .pdf screenshot.';
       errorEl.style.display = 'block';
     }
-    dropZone?.classList.remove('has-file');
-    selectedScreenshotFile = null;
+    resetScreenshotUI();
+    return;
+  }
+
+  if (file.size === 0) {
+    if (errorEl) {
+      errorEl.textContent = 'Uploaded screenshot file is empty. Please choose a valid image or PDF receipt.';
+      errorEl.style.display = 'block';
+    }
+    resetScreenshotUI();
     return;
   }
 
@@ -693,8 +794,7 @@ function handleScreenshotSelection(file) {
       errorEl.textContent = `File size (${formatBytes(file.size)}) exceeds the maximum allowed limit of 10MB.`;
       errorEl.style.display = 'block';
     }
-    dropZone?.classList.remove('has-file');
-    selectedScreenshotFile = null;
+    resetScreenshotUI();
     return;
   }
 
@@ -706,12 +806,12 @@ function handleScreenshotSelection(file) {
   dropZone?.classList.add('has-file');
   if (dropZone) dropZone.style.borderColor = '#00e676';
 
-  const sumScreenEl = document.getElementById('sum-screenshot-file');
   if (sumScreenEl) {
     sumScreenEl.textContent = `${file.name} (${formatBytes(file.size)})`;
+    sumScreenEl.style.color = 'var(--term-green)';
   }
 
-  if (window.cyberAudio) window.cyberAudio.playClick();
+  if (typeof cyberAudio !== 'undefined') cyberAudio.playTargetLock();
 }
 
 function setupScreenshotUpload() {
@@ -745,10 +845,14 @@ function setupScreenshotUpload() {
     e.preventDefault();
     dropZone.classList.remove('drag-over');
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      try { fileInput.files = e.dataTransfer.files; } catch (err) {}
       handleScreenshotSelection(e.dataTransfer.files[0]);
-      fileInput.files = e.dataTransfer.files;
     }
   });
+
+  if (fileInput.files && fileInput.files[0]) {
+    handleScreenshotSelection(fileInput.files[0]);
+  }
 }
 
 function populateReviewSummary() {
@@ -760,12 +864,14 @@ function populateReviewSummary() {
   const leaderPhone = document.getElementById('leader_phone')?.value || '';
   const leaderEmail = document.getElementById('leader_email')?.value || '';
   const leaderDegree = document.getElementById('leader_degree')?.value || '';
+  const leaderYear = document.getElementById('leader_year')?.value || '';
   const leaderDept = document.getElementById('leader_department')?.value || '';
   const leaderGender = document.getElementById('leader_gender')?.value || '';
 
   let leaderDetails = leaderName;
   const tagParts = [];
   if (leaderDegree) tagParts.push(leaderDegree);
+  if (leaderYear) tagParts.push(leaderYear);
   if (leaderDept) tagParts.push(leaderDept);
   if (leaderGender) tagParts.push(leaderGender);
   if (tagParts.length > 0) {
@@ -779,19 +885,25 @@ function populateReviewSummary() {
   document.getElementById('sum-crew-size').textContent = `${1 + membersList.length} Units (Leader + ${membersList.length} Crew)`;
   document.getElementById('sum-idea-title').textContent = document.getElementById('idea_title')?.value || '-';
   
+  const pptInputEl = document.getElementById('idea_ppt');
+  const effectivePpt = selectedPptFile || (pptInputEl && pptInputEl.files ? pptInputEl.files[0] : null);
   const pptEl = document.getElementById('sum-ppt-file');
-  if (selectedPptFile) {
-    pptEl.textContent = `${selectedPptFile.name} (${formatBytes(selectedPptFile.size)})`;
+  if (effectivePpt) {
+    pptEl.textContent = `${effectivePpt.name} (${formatBytes(effectivePpt.size)})`;
   } else {
     pptEl.textContent = 'None attached';
   }
 
+  const screenInputEl = document.getElementById('payment_screenshot');
+  const effectiveScreen = selectedScreenshotFile || (screenInputEl && screenInputEl.files ? screenInputEl.files[0] : null);
   const screenEl = document.getElementById('sum-screenshot-file');
   if (screenEl) {
-    if (selectedScreenshotFile) {
-      screenEl.textContent = `${selectedScreenshotFile.name} (${formatBytes(selectedScreenshotFile.size)})`;
+    if (effectiveScreen) {
+      screenEl.textContent = `${effectiveScreen.name} (${formatBytes(effectiveScreen.size)})`;
+      screenEl.style.color = 'var(--term-green)';
     } else {
-      screenEl.textContent = 'Pending Attachment';
+      screenEl.textContent = 'Required — Upload Below';
+      screenEl.style.color = 'var(--term-amber)';
     }
   }
 }
@@ -799,6 +911,21 @@ function populateReviewSummary() {
 // Submitting Registration & Initiating Payment
 async function initiateRegistrationAndPayment() {
   const payBtn = document.getElementById('btn-proceed-pay');
+  const origBtnHtml = payBtn.innerHTML;
+  const resetSubmitBtn = () => {
+    payBtn.disabled = false;
+    payBtn.innerHTML = origBtnHtml;
+  };
+
+  // Enforce complete validation of Step 1, Step 2, and Step 3 before transmitting
+  if (!(await validateCurrentStep(1))) return;
+  if (!(await validateCurrentStep(2))) return;
+
+  const paymentCheck = validateDirectPaymentInputs(resetSubmitBtn);
+  if (!paymentCheck.valid) {
+    return;
+  }
+
   payBtn.disabled = true;
   payBtn.textContent = 'TRANSMITTING REGISTRATION...';
 
@@ -812,8 +939,8 @@ async function initiateRegistrationAndPayment() {
   formData.append('leader_email', document.getElementById('leader_email').value.trim());
   formData.append('leader_college', document.getElementById('college_name').value.trim());
   formData.append('leader_degree', document.getElementById('leader_degree')?.value || '');
-  formData.append('leader_department', document.getElementById('leader_department')?.value.trim() || 'General');
-  formData.append('leader_year', document.getElementById('leader_year')?.value || '3rd Year');
+  formData.append('leader_department', document.getElementById('leader_department')?.value.trim() || '');
+  formData.append('leader_year', document.getElementById('leader_year')?.value || '');
   formData.append('leader_gender', document.getElementById('leader_gender')?.value || '');
 
   formData.append('idea_title', document.getElementById('idea_title').value.trim());
@@ -824,14 +951,6 @@ async function initiateRegistrationAndPayment() {
   formData.append('members', JSON.stringify(membersList));
   formData.append('preview_mode', window.IS_PREVIEW_MODE ? 'true' : 'false');
 
-  // Validate direct payment (Bank Transfer or UPI QR) UTR & screenshot
-  const paymentCheck = validateDirectPaymentInputs(() => {
-    payBtn.disabled = false;
-    payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
-  });
-  if (!paymentCheck.valid) {
-    return;
-  }
   if (paymentCheck.utr) {
     formData.append('upi_transaction_id', paymentCheck.utr);
   }
@@ -859,16 +978,14 @@ async function initiateRegistrationAndPayment() {
       data = await res.json();
     } catch (parseErr) {
       alert(`Server error (${res.status}). Please check network or try again.`);
-      payBtn.disabled = false;
-      payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
+      resetSubmitBtn();
       return;
     }
     if (!res.ok || !data.success) {
       alert(data.message || 'Registration failed. Please check form data.');
-      payBtn.disabled = false;
-      payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
+      resetSubmitBtn();
       if (data.message && data.message.toLowerCase().includes('team name')) {
-        goToStep(1);
+        setActiveStepUI(1);
         const nameInput = document.getElementById('team_name');
         if (nameInput) {
           nameInput.focus();
@@ -913,16 +1030,14 @@ async function initiateRegistrationAndPayment() {
         },
         modal: {
           ondismiss: function() {
-            payBtn.disabled = false;
-            payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
+            resetSubmitBtn();
           }
         }
       };
       const rzp = new Razorpay(options);
       rzp.on('payment.failed', function (response) {
         alert('Payment Failed: ' + (response.error.description || 'Transaction declined.'));
-        payBtn.disabled = false;
-        payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
+        resetSubmitBtn();
       });
       rzp.open();
     }
@@ -938,16 +1053,14 @@ async function initiateRegistrationAndPayment() {
       };
       script.onerror = () => {
         alert('Could not load secure Razorpay gateway. Please check your internet connection or disable ad-blockers and try again.');
-        payBtn.disabled = false;
-        payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
+        resetSubmitBtn();
       };
       document.head.appendChild(script);
     }
   } catch (err) {
     console.error(err);
     alert('Network error connecting to payment gateway.');
-    payBtn.disabled = false;
-    payBtn.textContent = 'CONFIRM & SUBMIT REGISTRATION';
+    resetSubmitBtn();
   }
 }
 

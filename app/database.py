@@ -400,6 +400,11 @@ def init_db():
                     conn.commit()
                 except Exception as pg_err:
                     logger.debug("PostgreSQL column verification note: %s", pg_err)
+                try:
+                    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS idx_registrations_team_name_lower ON registrations(LOWER(team_name));"))
+                    conn.commit()
+                except Exception as pg_idx_err:
+                    logger.debug("PostgreSQL unique index verification note: %s", pg_idx_err)
     except Exception as e:
         logger.error("[!] Note during DB initialization: %s", e)
 
