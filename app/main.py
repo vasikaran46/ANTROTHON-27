@@ -1015,9 +1015,11 @@ async def admin_dashboard(
     total_teams = len(all_regs)
     paid_teams = sum(1 for r in all_regs if r.payment_status == "paid")
     finalist_teams = sum(1 for r in all_regs if r.status == "shortlisted_finalist")
+    submitted_teams = sum(1 for r in all_regs if (r.status or "submitted") == "submitted")
+    under_review_teams = sum(1 for r in all_regs if r.status == "under_review")
+    pending_reviews_teams = submitted_teams + under_review_teams
     total_participants = sum(r.member_count for r in all_regs if r.payment_status == "paid")
     total_revenue_inr = sum(r.amount_paid for r in all_regs if r.payment_status == "paid")
-    total_leads = db.query(PreRegistrationAlert).count()
 
     # Registration date/time activity monitor stats (IST)
     today_registrations_count = 0
@@ -1066,7 +1068,9 @@ async def admin_dashboard(
         "total_finalists_quota": settings.TOTAL_FINALISTS,
         "total_participants": total_participants,
         "total_revenue_inr": total_revenue_inr,
-        "total_leads": total_leads,
+        "pending_reviews_teams": pending_reviews_teams,
+        "submitted_teams": submitted_teams,
+        "under_review_teams": under_review_teams,
         "track1_count": track1_count,
         "track2_count": track2_count,
         "track3_count": track3_count,

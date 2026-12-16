@@ -3,7 +3,7 @@
 {% block title %}Admin Panel — ANTROTHON'27{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="/static/css/admin.css?v=9">
+<link rel="stylesheet" href="/static/css/admin.css?v=10">
 {% endblock %}
 
 {% block content %}
@@ -108,16 +108,16 @@
         <div class="metric-sub">From Completed Registrations</div>
       </div>
 
-      <!-- Launch Alert Leads -->
+      <!-- Pending Reviews Tracker -->
       <div class="metric-card">
         <div class="hud-corner hud-corner-tl"></div>
         <div class="hud-corner hud-corner-br"></div>
         <div class="metric-label">
-          <span>Email Subscribers</span>
-          <span style="color:var(--term-cyan);">&#9654;</span>
+          <span>Pending Reviews</span>
+          <span style="color:var(--term-cyan);">&#9679;</span>
         </div>
-        <div class="metric-value">{{ total_leads }}</div>
-        <div class="metric-sub">Notification Alerts</div>
+        <div class="metric-value" style="color:var(--term-amber);">{{ pending_reviews_teams }}</div>
+        <div class="metric-sub">{{ submitted_teams }} Submitted &bull; {{ under_review_teams }} In Review</div>
       </div>
     </div>
 
