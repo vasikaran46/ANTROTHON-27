@@ -77,6 +77,8 @@ async function openDossier(regIdOrData) {
   setText('dos-team-code', regData.team_code);
   setText('dos-team-name', regData.team_name);
   setText('dos-track', regData.track);
+  setText('dos-registered-at', regData.registered_at_ist || '-');
+  setText('dos-updated-at', regData.updated_at_ist || '-');
   setText('dos-project-title', regData.idea_title || regData.project_title || 'N/A');
   setText('dos-project-synopsis', regData.idea_summary || regData.project_synopsis || 'No summary provided.');
   
@@ -122,6 +124,7 @@ async function openDossier(regIdOrData) {
   setText('dos-payment-status', (regData.payment_status || '').toUpperCase());
   setText('dos-payment-id', regData.razorpay_payment_id || 'N/A');
   setText('dos-order-id', regData.razorpay_order_id || 'N/A');
+  setText('dos-payment-timestamp', regData.payment_timestamp_ist || '-');
 
   const screenshotLink = document.getElementById('dos-screenshot-link');
   const screenshotNone = document.getElementById('dos-screenshot-none');
@@ -652,6 +655,42 @@ function closeAuditModal() {
   document.getElementById('audit-modal')?.classList.remove('open');
 }
 
+async function syncAllToGoogleSheets() {
+  const btn = document.getElementById('btn-sync-gsheets');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Syncing Sheets...';
+  }
+  try {
+    const res = await fetch('/api/admin/sync-sheets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const rawText = await res.text();
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch (parseErr) {
+      alert(`Server returned non-JSON response (HTTP ${res.status}). Make sure latest code is deployed/restarted.`);
+      return;
+    }
+    if (res.ok && data.success) {
+      alert(data.message || 'All registrations synced to Google Sheets successfully!');
+    } else {
+      alert(data.message || data.detail || `Could not sync to Google Sheets (HTTP ${res.status}). Check GOOGLE_SHEET_ID and Apps Script v3.0 deployment.`);
+    }
+  } catch (err) {
+    console.error('Google Sheets sync error:', err);
+    alert('Network error while syncing to Google Sheets.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const closeBtn = document.getElementById('btn-close-dossier');
   if (closeBtn) closeBtn.addEventListener('click', closeDossier);
@@ -674,6 +713,21 @@ document.addEventListener('DOMContentLoaded', () => {
   if (auditModal) {
     auditModal.addEventListener('click', (e) => {
       if (e.target === auditModal) closeAuditModal();
+    });
+  }
+
+  const dateRangeSelect = document.querySelector('select[name="date_range"]');
+  const regDateInput = document.querySelector('input[name="reg_date"]');
+  if (dateRangeSelect && regDateInput) {
+    dateRangeSelect.addEventListener('change', () => {
+      if (dateRangeSelect.value) {
+        regDateInput.value = '';
+      }
+    });
+    regDateInput.addEventListener('change', () => {
+      if (regDateInput.value) {
+        dateRangeSelect.value = '';
+      }
     });
   }
 });

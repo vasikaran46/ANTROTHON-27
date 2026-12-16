@@ -7,6 +7,7 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
+from app.config import utc_now_naive, format_ist_datetime, format_ist_date, format_ist_time
 from app.database import Registration
 
 
@@ -64,7 +65,8 @@ def generate_excel_spreadsheet(registrations: List[Registration]) -> bytes:
         "M5 Name", "M5 Email", "M5 Phone", "M5 Gender", "M5 Degree", "M5 Dept", "M5 Year",
         # Member 6 (Optional)
         "M6 Name", "M6 Email", "M6 Phone", "M6 Gender", "M6 Degree", "M6 Dept", "M6 Year",
-        "Idea Title", "Abstract / Summary", "Idea Description", "PPT Presentation File", "Registered At (UTC)"
+        "Idea Title", "Abstract / Summary", "Idea Description", "PPT Presentation File",
+        "Registered Date (IST)", "Registered Time (IST)", "Registered At (IST)", "Last Updated (IST)"
     ]
 
     last_col_letter = get_column_letter(len(headers))
@@ -80,7 +82,7 @@ def generate_excel_spreadsheet(registrations: List[Registration]) -> bytes:
 
     ws.merge_cells(f'A2:{last_col_letter}2')
     sub_cell = ws['A2']
-    sub_cell.value = f"Patrician Institute Innovation Cell (PIIC) | Generated: {datetime.now().strftime('%d-%b-%Y %I:%M %p')} | Total Teams: {len(registrations)}"
+    sub_cell.value = f"Patrician Institute Innovation Cell (PIIC) | Generated: {format_ist_datetime(utc_now_naive(), include_seconds=False)} | Total Teams: {len(registrations)}"
     sub_cell.font = Font(name="Calibri", size=10, italic=True, color="E5E5EA")
     sub_cell.fill = PatternFill(start_color="161B22", end_color="161B22", fill_type="solid")
     sub_cell.alignment = Alignment(horizontal="center", vertical="center")
@@ -141,7 +143,10 @@ def generate_excel_spreadsheet(registrations: List[Registration]) -> bytes:
             _safe_cell_text(reg.idea_summary or reg.project_synopsis or "-"),
             _safe_cell_text(reg.idea_description or "-"),
             _safe_cell_text(reg.idea_ppt_filename or "-"),
-            reg.created_at.strftime("%Y-%m-%d %H:%M:%S") if reg.created_at else "-"
+            format_ist_date(reg.created_at) if reg.created_at else "-",
+            format_ist_time(reg.created_at) if reg.created_at else "-",
+            reg.get_registered_at_ist() if hasattr(reg, "get_registered_at_ist") else format_ist_datetime(reg.created_at),
+            reg.get_updated_at_ist() if hasattr(reg, "get_updated_at_ist") else format_ist_datetime(reg.updated_at or reg.created_at),
         ]
 
         ws.append(row_data)
@@ -194,7 +199,8 @@ def generate_csv_spreadsheet(registrations: List[Registration]) -> str:
         "Team Code", "Team Name", "Track", "Status", "Payment Status", "Amount INR",
         "Payment ID", "Payment Screenshot URL", "Leader Name", "Leader Email", "Leader Phone", "College",
         "Leader Degree", "Leader Department", "Leader Year", "Leader Gender", "Member Count", "Members Details",
-        "Idea Title", "Abstract / Summary", "Idea Description", "PPT Presentation File", "Registered At"
+        "Idea Title", "Abstract / Summary", "Idea Description", "PPT Presentation File",
+        "Registered Date (IST)", "Registered Time (IST)", "Registered At (IST)", "Last Updated (IST)"
     ])
 
     for reg in registrations:
@@ -225,7 +231,10 @@ def generate_csv_spreadsheet(registrations: List[Registration]) -> str:
             _safe_cell_text(reg.idea_summary or reg.project_synopsis or ""),
             _safe_cell_text(reg.idea_description or ""),
             _safe_cell_text(reg.idea_ppt_filename or ""),
-            reg.created_at.strftime("%Y-%m-%d %H:%M:%S") if reg.created_at else ""
+            format_ist_date(reg.created_at, fallback="") if reg.created_at else "",
+            format_ist_time(reg.created_at, fallback="") if reg.created_at else "",
+            format_ist_datetime(reg.created_at, fallback="") if reg.created_at else (getattr(reg, "registered_at_ist", "") or ""),
+            format_ist_datetime(reg.updated_at or reg.created_at, fallback=""),
         ])
 
     return output.getvalue()

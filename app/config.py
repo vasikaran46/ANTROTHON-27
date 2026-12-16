@@ -1,5 +1,6 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Optional
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from dotenv import load_dotenv
@@ -11,8 +12,53 @@ load_dotenv(BASE_DIR / ".env", override=True)
 try:
     IST = ZoneInfo("Asia/Kolkata")
 except Exception:
-    from datetime import timezone, timedelta
+    from datetime import timedelta
     IST = timezone(timedelta(hours=5, minutes=30), name="IST")
+
+
+def utc_now_naive() -> datetime:
+    """Returns the current UTC timestamp as a naive datetime matching DB DateTime columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def to_ist(dt: Optional[datetime]) -> Optional[datetime]:
+    """Converts a naive-UTC or timezone-aware datetime to IST (Asia/Kolkata)."""
+    if not dt:
+        return None
+    aware = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+    return aware.astimezone(IST)
+
+
+def format_ist_datetime(
+    dt: Optional[datetime],
+    include_seconds: bool = True,
+    fallback: str = "-",
+) -> str:
+    """Formats a datetime in IST, e.g. '16 Dec 2026, 08:28:53 PM IST'."""
+    local_dt = to_ist(dt)
+    if not local_dt:
+        return fallback
+    fmt = "%d %b %Y, %I:%M:%S %p IST" if include_seconds else "%d %b %Y, %I:%M %p IST"
+    return local_dt.strftime(fmt)
+
+
+def format_ist_date(dt: Optional[datetime], fallback: str = "-") -> str:
+    """Formats the IST calendar date, e.g. '16 Dec 2026'."""
+    local_dt = to_ist(dt)
+    return local_dt.strftime("%d %b %Y") if local_dt else fallback
+
+
+def format_ist_time(
+    dt: Optional[datetime],
+    include_seconds: bool = True,
+    fallback: str = "-",
+) -> str:
+    """Formats the IST wall-clock time, e.g. '08:28:53 PM IST'."""
+    local_dt = to_ist(dt)
+    if not local_dt:
+        return fallback
+    fmt = "%I:%M:%S %p IST" if include_seconds else "%I:%M %p IST"
+    return local_dt.strftime(fmt)
 
 class Settings:
     APP_ENV: str = os.getenv("APP_ENV", "development")
@@ -51,6 +97,11 @@ class Settings:
     # Google Drive Folders
     GOOGLE_DRIVE_FOLDER_ID: str = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "11SqDrgMl6Am3v5ObghmzkUo_UCotAnYb").strip()
     GOOGLE_DRIVE_PAYMENT_FOLDER_ID: str = os.getenv("GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
+
+    # Google Sheets Live Sync
+    GOOGLE_SHEETS_WEBHOOK_URL: str = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL", "").strip()
+    GOOGLE_SHEET_ID: str = os.getenv("GOOGLE_SHEET_ID", "").strip()
+    GOOGLE_SHEET_TAB_NAME: str = os.getenv("GOOGLE_SHEET_TAB_NAME", "Registrations").strip() or "Registrations"
 
     # Payment Mode, Bank Account & Direct UPI Configuration
     PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "upi_qr").strip().lower()  # "upi_qr", "bank_transfer", or "razorpay"

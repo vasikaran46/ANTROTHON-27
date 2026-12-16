@@ -125,6 +125,10 @@
             <span style="color:var(--term-steel); display:block; font-size:11px; font-family:var(--font-tactical);">PAYMENT STATUS</span>
             <span class="status-badge paid">{{ registration.payment_status }} (&#8377;{{ registration.amount_paid }})</span>
           </div>
+          <div>
+            <span style="color:var(--term-steel); display:block; font-size:11px; font-family:var(--font-tactical);">REGISTERED DATE &amp; TIME</span>
+            <span style="color:var(--term-cyan); font-family:var(--font-tactical); font-size:12.5px;">{{ registration.get_registered_at_ist() }}</span>
+          </div>
         </div>
 
         <!-- Idea Submission Dossier -->
@@ -181,7 +185,7 @@
         <div>PAYMENT GATEWAY: RAZORPAY // TRANSACTION ID: {{ registration.razorpay_payment_id or 'SIMULATED_AUTH' }}</div>
         <div>ORDER ID: {{ registration.razorpay_order_id or 'N/A' }}</div>
         {% endif %}
-        <div>RECORDED TIMESTAMP: {{ registration.payment_timestamp or registration.created_at }}</div>
+        <div>RECORDED TIMESTAMP (IST): <strong style="color:var(--term-chrome);">{{ registration.get_payment_timestamp_ist() if registration.payment_timestamp else registration.get_registered_at_ist() }}</strong></div>
         {% if registration.payment_screenshot_url %}
         <div style="margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.1);">
           PAYMENT SCREENSHOT: <a href="{{ registration.payment_screenshot_url }}" target="_blank" rel="noopener noreferrer" style="color:var(--term-green); text-decoration:underline; font-weight:bold;">View Uploaded Screenshot in Google Drive &#8599;</a>

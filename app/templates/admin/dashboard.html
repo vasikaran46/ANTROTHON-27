@@ -3,7 +3,7 @@
 {% block title %}Admin Panel — ANTROTHON'27{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="/static/css/admin.css?v=8">
+<link rel="stylesheet" href="/static/css/admin.css?v=9">
 {% endblock %}
 
 {% block content %}
@@ -27,6 +27,16 @@
       </div>
 
       <div class="admin-actions">
+        <!-- Sync All to Google Sheets -->
+        <button type="button" id="btn-sync-gsheets" onclick="syncAllToGoogleSheets()" class="btn-cyber-outline" style="padding:10px 18px; font-size:12px; color:#00e676; border-color:rgba(0,230,118,0.5);" title="Sync all registrations to your Google Sheet">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Sync Google Sheets</span>
+        </button>
+
         <!-- Export to Excel (.xlsx) -->
         <a href="/api/admin/export/excel" class="btn-terminator" style="padding:10px 18px; font-size:12px;" title="Download all registrations as an Excel file">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -121,6 +131,49 @@
       </div>
     </div>
 
+    <!-- REGISTRATION DATE & TIME MONITOR -->
+    <div class="hud-panel admin-activity-monitor">
+      <div class="monitor-grid">
+        <div class="monitor-block">
+          <div class="monitor-label">ACTIVITY MONITOR (IST)</div>
+          <div class="monitor-stat-row">
+            <a href="/admin?date_range=today" class="monitor-chip {% if selected_date_range == 'today' %}active{% endif %}" title="Filter registrations from today ({{ today_date_label }})">
+              Today ({{ today_date_label }}): <strong>{{ today_registrations_count }}</strong>
+            </a>
+            <a href="/admin?date_range=last7days" class="monitor-chip {% if selected_date_range == 'last7days' %}active{% endif %}" title="Filter registrations from the last 7 days">
+              Last 7 Days: <strong>{{ week_registrations_count }}</strong>
+            </a>
+          </div>
+        </div>
+
+        <div class="monitor-block">
+          <div class="monitor-label">LATEST REGISTRATION TIMESTAMP</div>
+          {% if latest_registration %}
+          <button type="button" class="monitor-latest-btn" onclick="openDossier({{ latest_registration.id }})" title="Open team details">
+            <strong style="color:#fff;">{{ latest_registration.team_name }}</strong>
+            <span style="color:var(--term-red); font-family:var(--font-tactical);">({{ latest_registration.team_code }})</span>
+            <span class="monitor-latest-time">{{ latest_registration.get_registered_at_ist() }}</span>
+          </button>
+          {% else %}
+          <div style="font-size:12px; color:var(--term-steel); font-family:var(--font-tactical);">No registrations recorded yet.</div>
+          {% endif %}
+        </div>
+
+        {% if daily_timeline %}
+        <div class="monitor-block monitor-block-wide">
+          <div class="monitor-label">DAILY REGISTRATION COUNTS (CLICK DATE TO FILTER)</div>
+          <div class="monitor-stat-row">
+            {% for day in daily_timeline %}
+            <a href="/admin?reg_date={{ day.iso }}" class="monitor-chip {% if selected_reg_date == day.iso %}active{% endif %}" title="View registrations on {{ day.label }}">
+              {{ day.short_label }}: <strong>{{ day.count }}</strong>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
     <!-- FILTER TOOLBAR -->
     <div class="admin-toolbar">
       <form method="GET" action="/admin" style="display:flex; gap:12px; flex-wrap:wrap; width:100%; align-items:center;">
@@ -142,11 +195,25 @@
           <option value="rejected" {% if selected_status == "rejected" %}selected{% endif %}>Rejected</option>
         </select>
 
+        <select name="date_range" class="admin-select" title="Filter by registration period (IST)">
+          <option value="">-- All Dates --</option>
+          <option value="today" {% if selected_date_range == "today" %}selected{% endif %}>Today (IST)</option>
+          <option value="yesterday" {% if selected_date_range == "yesterday" %}selected{% endif %}>Yesterday (IST)</option>
+          <option value="last7days" {% if selected_date_range == "last7days" %}selected{% endif %}>Last 7 Days</option>
+        </select>
+
+        <input type="date" name="reg_date" class="admin-date-input" value="{{ selected_reg_date }}" title="Filter by specific registration date (IST)">
+
+        <select name="sort_order" class="admin-select" title="Sort registrations by timestamp">
+          <option value="newest" {% if selected_sort_order != "oldest" %}selected{% endif %}>Newest First</option>
+          <option value="oldest" {% if selected_sort_order == "oldest" %}selected{% endif %}>Oldest First</option>
+        </select>
+
         <button type="submit" class="btn-cyber-outline" style="padding:8px 16px; font-size:12px;">
           Filter
         </button>
 
-        {% if search_term or selected_track or selected_status %}
+        {% if search_term or selected_track or selected_status or selected_reg_date or selected_date_range or selected_sort_order == 'oldest' %}
         <a href="/admin" class="btn-cyber-outline" style="padding:8px 14px; font-size:12px; color:var(--term-steel);">
           Clear
         </a>
@@ -178,6 +245,7 @@
             <th>Team Size</th>
             <th>Payment</th>
             <th>Status</th>
+            <th>Registered (IST)</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -224,6 +292,10 @@
                   {{ r.status.replace('_', ' ').title() }}
                 </span>
               </td>
+              <td style="white-space:nowrap;">
+                <div style="color:#fff; font-family:var(--font-tactical); font-size:12px;">{{ r.get_registered_date_ist() }}</div>
+                <div style="color:var(--term-cyan); font-family:var(--font-tactical); font-size:11px; margin-top:2px;">{{ r.get_registered_time_ist() }}</div>
+              </td>
               <td>
                 <div style="display:flex; gap:6px; align-items:center;">
                   <button type="button" class="btn-cyber-outline" style="padding:6px 12px; font-size:11px;" 
@@ -251,7 +323,7 @@
             {% endfor %}
           {% else %}
             <tr>
-              <td colspan="10" style="text-align:center; padding:40px; color:var(--term-steel);">
+              <td colspan="11" style="text-align:center; padding:40px; color:var(--term-steel);">
                 No registration records found.
               </td>
             </tr>
@@ -276,6 +348,10 @@
     <div style="margin-bottom:20px;">
       <h2 id="dos-team-name" style="font-size:24px; color:#fff; margin-bottom:4px;">-</h2>
       <div id="dos-track" style="color:var(--term-red); font-family:var(--font-tactical); font-size:13px;">-</div>
+      <div style="display:flex; flex-wrap:wrap; gap:16px; margin-top:8px; font-family:var(--font-tactical); font-size:11.5px; color:var(--term-steel);">
+        <span>REGISTERED: <strong id="dos-registered-at" style="color:var(--term-cyan);">-</strong></span>
+        <span>LAST UPDATED: <strong id="dos-updated-at" style="color:var(--term-chrome);">-</strong></span>
+      </div>
     </div>
 
     <!-- Proposed Idea Details -->
@@ -312,6 +388,7 @@
         <div>PAYMENT STATUS: <span id="dos-payment-status" class="status-badge paid" style="font-size:10px;">-</span></div>
         <div style="margin-top:6px; color:var(--term-steel);">UTR / TRANSACTION ID: <code id="dos-payment-id" style="color:var(--term-chrome); font-size:11px;">-</code></div>
         <div style="margin-top:4px; color:var(--term-steel);">ORDER ID: <code id="dos-order-id" style="color:var(--term-chrome); font-size:11px;">-</code></div>
+        <div style="margin-top:4px; color:var(--term-steel);">PAYMENT TIME: <code id="dos-payment-timestamp" style="color:var(--term-cyan); font-size:11px;">-</code></div>
         <div id="dos-screenshot-container" style="margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.1);">
           <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-steel);">PAYMENT SCREENSHOT:</span>
           <a id="dos-screenshot-link" href="#" target="_blank" rel="noopener noreferrer" style="color:#00e676; text-decoration:underline; font-size:12px; margin-left:6px; display:none; font-weight:bold;">
@@ -619,5 +696,5 @@
     registrationFeeInr: {{ settings.REGISTRATION_FEE_INR }}
   };
 </script>
-<script src="/static/js/admin.js?v=26"></script>
+<script src="/static/js/admin.js?v=29"></script>
 {% endblock %}

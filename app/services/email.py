@@ -18,13 +18,25 @@ logger = logging.getLogger(__name__)
 SITE_URL = "https://antrothon.vercel.app"
 
 
-def _build_html_body(leader_name: str, team_code: str, team_name: str, track: str) -> str:
+def _build_html_body(
+    leader_name: str,
+    team_code: str,
+    team_name: str,
+    track: str,
+    registered_at_ist: str = "",
+) -> str:
     """Build the HTML email body with dynamic registration data."""
     wa_url = settings.get_whatsapp_url_for_track(track)
     safe_leader_name = html.escape(leader_name or "")
     safe_team_code = html.escape(team_code or "")
     safe_team_name = html.escape(team_name or "")
     safe_track = html.escape(track or "")
+    safe_registered_at = html.escape(registered_at_ist or "")
+    registered_row = (
+        f"      <tr><td>Registered Date &amp; Time</td><td><strong>{safe_registered_at}</strong></td></tr>\n"
+        if safe_registered_at
+        else ""
+    )
     safe_wa_url = html.escape(wa_url or "", quote=True)
     safe_instagram_url = html.escape(settings.INSTAGRAM_URL or "", quote=True)
     return f"""\
@@ -100,7 +112,7 @@ def _build_html_body(leader_name: str, team_code: str, team_name: str, track: st
       <tr><td>Registration ID</td><td><strong>{safe_team_code}</strong></td></tr>
       <tr><td>Team Name</td><td><strong>{safe_team_name}</strong></td></tr>
       <tr><td>Track Selected</td><td><strong>{safe_track}</strong></td></tr>
-      <tr><td>Registration Status</td><td style="color: #2e7d32; font-weight: 600;">✅ Successfully Registered</td></tr>
+{registered_row}      <tr><td>Registration Status</td><td style="color: #2e7d32; font-weight: 600;">✅ Successfully Registered</td></tr>
     </table>
 
     <!-- WhatsApp Community Callout -->
@@ -152,9 +164,16 @@ def _build_html_body(leader_name: str, team_code: str, team_name: str, track: st
 </html>"""
 
 
-def _build_plain_body(leader_name: str, team_code: str, team_name: str, track: str) -> str:
+def _build_plain_body(
+    leader_name: str,
+    team_code: str,
+    team_name: str,
+    track: str,
+    registered_at_ist: str = "",
+) -> str:
     """Build the plain-text email body as fallback."""
     wa_url = settings.get_whatsapp_url_for_track(track)
+    registered_line = f"\nRegistered Date & Time: {registered_at_ist}" if registered_at_ist else ""
     return f"""\
 Dear {leader_name},
 
@@ -173,7 +192,7 @@ YOUR REGISTRATION DETAILS
 Event: ANTROTHON'27
 Registration ID: {team_code}
 Team Name: {team_name}
-Track Selected: {track}
+Track Selected: {track}{registered_line}
 Registration Status: Successfully Registered
 
 OFFICIAL WHATSAPP COMMUNITY (MANDATORY)
@@ -215,7 +234,8 @@ def send_registration_confirmation(
     team_code: str,
     team_name: str,
     track: str,
-    leader_name: str = "Participant"
+    leader_name: str = "Participant",
+    registered_at_ist: str = "",
 ) -> bool:
     """
     Send a registration confirmation email after successful payment.
@@ -232,8 +252,16 @@ def send_registration_confirmation(
         msg["To"] = to_email
 
         # Attach plain text first, then HTML (email clients prefer the last part)
-        plain_part = MIMEText(_build_plain_body(leader_name, team_code, team_name, track), "plain", "utf-8")
-        html_part = MIMEText(_build_html_body(leader_name, team_code, team_name, track), "html", "utf-8")
+        plain_part = MIMEText(
+            _build_plain_body(leader_name, team_code, team_name, track, registered_at_ist=registered_at_ist),
+            "plain",
+            "utf-8",
+        )
+        html_part = MIMEText(
+            _build_html_body(leader_name, team_code, team_name, track, registered_at_ist=registered_at_ist),
+            "html",
+            "utf-8",
+        )
         msg.attach(plain_part)
         msg.attach(html_part)
 

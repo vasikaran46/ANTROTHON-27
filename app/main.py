@@ -4,7 +4,7 @@ import logging
 import uuid
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, List
 from dotenv import load_dotenv
@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
-from app.config import settings
+from app.config import settings, IST, utc_now_naive, to_ist, format_ist_datetime
 from app.database import init_db, get_db, Registration, PreRegistrationAlert, RegistrationAuditLog, get_supabase_client
 from app.services.payment import payment_service
 from app.services.export import generate_excel_spreadsheet, generate_csv_spreadsheet
@@ -64,6 +64,33 @@ templates_dir = BASE_DIR / "templates"
 if not templates_dir.exists():
     templates_dir = Path(__file__).resolve().parent.parent / "app" / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
+
+def _refresh_local_env() -> None:
+    """Reloads local .env file if present (skipped cleanly in serverless Vercel)."""
+    env_file = BASE_DIR.parent / ".env"
+    if env_file.exists():
+        load_dotenv(env_file, override=True)
+
+
+def _sync_reg_to_sheets(reg: Registration) -> None:
+    """Syncs a registration record to Google Sheets without blocking caller flow."""
+    try:
+        _refresh_local_env()
+        from app.services.gsheets import gsheets_service
+        gsheets_service.sync_registration(reg)
+    except Exception as sheet_err:
+        logger.warning("Google Sheets sync skipped for %s: %s", getattr(reg, "team_code", "?"), sheet_err)
+
+
+def _delete_reg_from_sheets(team_code: str) -> None:
+    """Removes a deleted registration from Google Sheets without blocking caller flow."""
+    try:
+        _refresh_local_env()
+        from app.services.gsheets import gsheets_service
+        gsheets_service.delete_registration(team_code)
+    except Exception as sheet_err:
+        logger.warning("Google Sheets delete sync skipped for %s: %s", team_code, sheet_err)
+
 
 # Inject common context to all templates
 def get_base_context(request: Request) -> dict:
@@ -600,6 +627,10 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         except Exception as s_err:
             logger.error("Error processing payment screenshot upload: %s", s_err)
 
+    # Capture authoritative registration timestamp once for DB, ticket, email, and sheet
+    reg_utc_now = utc_now_naive()
+    reg_ist_str = format_ist_datetime(reg_utc_now)
+
     if settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
         # Direct Bank Transfer / UPI QR Code Payment Mode (College Authorized)
         reg = Registration(
@@ -628,10 +659,13 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             payment_status="paid",
             payment_mode=settings.PAYMENT_MODE,
             razorpay_payment_id=upi_transaction_id,
-            payment_timestamp=datetime.utcnow(),
+            payment_timestamp=reg_utc_now,
             payment_screenshot_filename=payment_screenshot_filename,
             payment_screenshot_url=payment_screenshot_url,
-            status="submitted"
+            status="submitted",
+            created_at=reg_utc_now,
+            updated_at=reg_utc_now,
+            registered_at_ist=reg_ist_str,
         )
         reg.set_members(members_list)
 
@@ -667,10 +701,14 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
                 team_code=reg.team_code,
                 team_name=reg.team_name,
                 track=reg.track,
-                leader_name=reg.leader_name
+                leader_name=reg.leader_name,
+                registered_at_ist=reg.get_registered_at_ist(),
             )
         except Exception as email_err:
             logger.warning("Confirmation email failed for %s: %s", team_code, email_err)
+
+        # Sync complete registration details to Google Sheets (non-blocking)
+        _sync_reg_to_sheets(reg)
 
         return {
             "success": True,
@@ -720,7 +758,10 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         razorpay_order_id=order_data.get("order_id"),
         payment_screenshot_filename=payment_screenshot_filename,
         payment_screenshot_url=payment_screenshot_url,
-        status="submitted"
+        status="submitted",
+        created_at=reg_utc_now,
+        updated_at=reg_utc_now,
+        registered_at_ist=reg_ist_str,
     )
     reg.set_members(members_list)
 
@@ -747,6 +788,8 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
                 "message": f"Database error during registration: {str(dberr)}"
             }
         )
+
+    _sync_reg_to_sheets(reg)
 
     return {
         "success": True,
@@ -787,10 +830,14 @@ async def api_verify_payment(request: Request, db: Session = Depends(get_db)):
         db.commit()
         return JSONResponse(status_code=400, content={"success": False, "message": "Payment verification failed."})
 
+    verify_utc = utc_now_naive()
     reg.payment_status = "paid"
     reg.razorpay_payment_id = payment_id
     reg.razorpay_signature = signature
-    reg.payment_timestamp = datetime.now(timezone.utc).replace(tzinfo=None)
+    reg.payment_timestamp = verify_utc
+    reg.updated_at = verify_utc
+    if not reg.registered_at_ist:
+        reg.registered_at_ist = format_ist_datetime(reg.created_at or verify_utc)
     db.commit()
 
     # Send confirmation email (non-blocking, failure doesn't affect response)
@@ -801,10 +848,13 @@ async def api_verify_payment(request: Request, db: Session = Depends(get_db)):
             team_code=reg.team_code,
             team_name=reg.team_name,
             track=reg.track,
-            leader_name=reg.leader_name
+            leader_name=reg.leader_name,
+            registered_at_ist=reg.get_registered_at_ist(),
         )
     except Exception as email_err:
         logger.warning("Confirmation email failed for %s: %s", team_code, email_err)
+
+    _sync_reg_to_sheets(reg)
 
     return {
         "success": True,
@@ -876,12 +926,34 @@ async def admin_dashboard(
     track: Optional[str] = Query(None),
     status_filter: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    reg_date: Optional[str] = Query(None),
+    date_range: Optional[str] = Query(None),
+    sort_order: Optional[str] = Query("newest"),
     db: Session = Depends(get_db)
 ):
     if not get_current_admin(request):
         return RedirectResponse("/admin/login", status_code=status.HTTP_302_FOUND)
 
     context = get_base_context(request)
+
+    now_ist = to_ist(utc_now_naive())
+    today_ist_date = now_ist.date()
+    yesterday_ist_date = today_ist_date - timedelta(days=1)
+    week_start_ist_date = today_ist_date - timedelta(days=6)
+
+    clean_reg_date = (reg_date or "").strip()
+    clean_date_range = (date_range or "").strip()
+    clean_sort_order = "oldest" if (sort_order or "").strip().lower() == "oldest" else "newest"
+
+    # Backfill missing IST display timestamps on existing records once so DB & UI match
+    all_regs = db.query(Registration).order_by(Registration.created_at.desc(), Registration.id.desc()).all()
+    backfilled = False
+    for r in all_regs:
+        if r.created_at and not r.registered_at_ist:
+            r.registered_at_ist = format_ist_datetime(r.created_at)
+            backfilled = True
+    if backfilled:
+        db.commit()
 
     # Base query
     query = db.query(Registration)
@@ -900,16 +972,75 @@ async def admin_dashboard(
             (Registration.leader_email.ilike(search_fmt))
         )
 
-    registrations = query.order_by(Registration.created_at.desc()).all()
+    # IST Calendar Date / Range Filter (converted to naive UTC bounds for DB index filtering)
+    filter_start_date = None
+    filter_end_date = None
+    if clean_reg_date:
+        try:
+            picked_date = datetime.strptime(clean_reg_date, "%Y-%m-%d").date()
+            filter_start_date = picked_date
+            filter_end_date = picked_date
+        except ValueError:
+            clean_reg_date = ""
+    elif clean_date_range == "today":
+        filter_start_date = today_ist_date
+        filter_end_date = today_ist_date
+    elif clean_date_range == "yesterday":
+        filter_start_date = yesterday_ist_date
+        filter_end_date = yesterday_ist_date
+    elif clean_date_range == "last7days":
+        filter_start_date = week_start_ist_date
+        filter_end_date = today_ist_date
+
+    if filter_start_date and filter_end_date:
+        ist_start = datetime(filter_start_date.year, filter_start_date.month, filter_start_date.day, 0, 0, 0, tzinfo=IST)
+        ist_end = datetime(filter_end_date.year, filter_end_date.month, filter_end_date.day, 0, 0, 0, tzinfo=IST) + timedelta(days=1)
+        utc_start = ist_start.astimezone(timezone.utc).replace(tzinfo=None)
+        utc_end = ist_end.astimezone(timezone.utc).replace(tzinfo=None)
+        query = query.filter(Registration.created_at >= utc_start, Registration.created_at < utc_end)
+
+    if clean_sort_order == "oldest":
+        registrations = query.order_by(Registration.created_at.asc(), Registration.id.asc()).all()
+    else:
+        registrations = query.order_by(Registration.created_at.desc(), Registration.id.desc()).all()
 
     # Calculate metrics
-    all_regs = db.query(Registration).all()
     total_teams = len(all_regs)
     paid_teams = sum(1 for r in all_regs if r.payment_status == "paid")
     finalist_teams = sum(1 for r in all_regs if r.status == "shortlisted_finalist")
     total_participants = sum(r.member_count for r in all_regs if r.payment_status == "paid")
     total_revenue_inr = sum(r.amount_paid for r in all_regs if r.payment_status == "paid")
     total_leads = db.query(PreRegistrationAlert).count()
+
+    # Registration date/time activity monitor stats (IST)
+    today_registrations_count = 0
+    yesterday_registrations_count = 0
+    week_registrations_count = 0
+    daily_buckets = {}
+    for r in all_regs:
+        r_ist = to_ist(r.created_at)
+        if not r_ist:
+            continue
+        r_date = r_ist.date()
+        if r_date == today_ist_date:
+            today_registrations_count += 1
+        elif r_date == yesterday_ist_date:
+            yesterday_registrations_count += 1
+        if week_start_ist_date <= r_date <= today_ist_date:
+            week_registrations_count += 1
+
+        iso_key = r_date.strftime("%Y-%m-%d")
+        if iso_key not in daily_buckets:
+            daily_buckets[iso_key] = {
+                "iso": iso_key,
+                "label": r_ist.strftime("%d %b %Y"),
+                "short_label": r_ist.strftime("%d %b"),
+                "count": 0,
+            }
+        daily_buckets[iso_key]["count"] += 1
+
+    daily_timeline = sorted(daily_buckets.values(), key=lambda x: x["iso"], reverse=True)[:7]
+    latest_registration = next((r for r in all_regs if r.created_at), all_regs[0] if all_regs else None)
 
     # Track distribution
     track1_count = sum(1 for r in all_regs if "Safety" in r.track)
@@ -936,7 +1067,17 @@ async def admin_dashboard(
         "total_audits": total_audits,
         "selected_track": track or "",
         "selected_status": status_filter or "",
-        "search_term": search or ""
+        "search_term": search or "",
+        "selected_reg_date": clean_reg_date,
+        "selected_date_range": clean_date_range,
+        "selected_sort_order": clean_sort_order,
+        "today_registrations_count": today_registrations_count,
+        "yesterday_registrations_count": yesterday_registrations_count,
+        "week_registrations_count": week_registrations_count,
+        "today_date_label": today_ist_date.strftime("%d %b %Y"),
+        "today_date_iso": today_ist_date.strftime("%Y-%m-%d"),
+        "daily_timeline": daily_timeline,
+        "latest_registration": latest_registration,
     })
 
     return templates.TemplateResponse(request=request, name="admin/dashboard.html", context=context)
@@ -965,8 +1106,11 @@ async def update_registration_status(
         reg.status = new_status
     if admin_notes is not None:
         reg.admin_notes = admin_notes
+    reg.updated_at = utc_now_naive()
     
     db.commit()
+    db.refresh(reg)
+    _sync_reg_to_sheets(reg)
     return {"success": True, "new_status": reg.status}
 
 @app.get("/api/admin/registration/{reg_id}")
@@ -1072,10 +1216,15 @@ async def edit_registration_api(
     # Capture snapshot after edit
     snapshot_after = reg.to_dict()
 
-    # Compute changes diff
+    # Compute changes diff (skip read-only timestamp & derived display keys)
     changes = {}
+    ignored_diff_keys = {
+        "id", "created_at", "updated_at", "members_data",
+        "registered_at_ist", "registered_date_ist", "registered_time_ist",
+        "updated_at_ist", "payment_timestamp_ist",
+    }
     for key, old_val in snapshot_before.items():
-        if key in ("id", "created_at", "updated_at", "members_data"):
+        if key in ignored_diff_keys:
             continue
         new_val = snapshot_after.get(key)
         if old_val != new_val:
@@ -1083,6 +1232,8 @@ async def edit_registration_api(
 
     if not changes:
         return {"success": True, "message": "No changes detected.", "log_id": None}
+
+    reg.updated_at = utc_now_naive()
 
     # Format human-readable summary
     summary_parts = []
@@ -1102,11 +1253,13 @@ async def edit_registration_api(
         snapshot_before=json.dumps(snapshot_before),
         snapshot_after=json.dumps(snapshot_after),
         is_undone=False,
-        created_at=datetime.utcnow()
+        created_at=utc_now_naive()
     )
     db.add(audit_log)
     db.commit()
     db.refresh(audit_log)
+    db.refresh(reg)
+    _sync_reg_to_sheets(reg)
 
     return {
         "success": True,
@@ -1114,6 +1267,34 @@ async def edit_registration_api(
         "changes": changes,
         "log_id": audit_log.id
     }
+
+@app.post("/api/admin/sync-sheets")
+async def sync_all_to_sheets_api(request: Request, db: Session = Depends(get_db)):
+    """Bulk-syncs all stored registrations to Google Sheets."""
+    if not get_current_admin(request):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    _refresh_local_env()
+    from app.services.gsheets import gsheets_service
+
+    regs = db.query(Registration).order_by(Registration.created_at.asc()).all()
+    ok, msg = gsheets_service.sync_all(regs)
+    status_code = 200 if ok else 400
+    return JSONResponse(
+        status_code=status_code,
+        content={"success": ok, "message": msg, "total_teams": len(regs)}
+    )
+
+
+@app.get("/api/admin/test-gsheets")
+async def test_gsheets_api(request: Request):
+    """Diagnostic tool: Checks GOOGLE_SHEET_ID and live Apps Script Web App version (v3.0)."""
+    if not get_current_admin(request):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    _refresh_local_env()
+    from app.services.gsheets import gsheets_service
+    return gsheets_service.diagnose()
+
 
 @app.get("/api/admin/test-gdrive")
 async def test_gdrive_upload_api(request: Request):
@@ -1208,13 +1389,20 @@ async def undo_audit_log_api(
     snapshot_after_undo = reg.to_dict()
 
     # Mark the target log as undone
+    now_utc = utc_now_naive()
+    reg.updated_at = now_utc
     target_log.is_undone = True
-    target_log.undone_at = datetime.utcnow()
+    target_log.undone_at = now_utc
 
     # Compute undo diff
     undo_changes = {}
+    ignored_diff_keys = {
+        "id", "created_at", "updated_at", "members_data",
+        "registered_at_ist", "registered_date_ist", "registered_time_ist",
+        "updated_at_ist", "payment_timestamp_ist",
+    }
     for key, old_val in snapshot_before_undo.items():
-        if key in ("id", "created_at", "updated_at", "members_data"):
+        if key in ignored_diff_keys:
             continue
         new_val = snapshot_after_undo.get(key)
         if old_val != new_val:
@@ -1231,10 +1419,12 @@ async def undo_audit_log_api(
         snapshot_before=json.dumps(snapshot_before_undo),
         snapshot_after=json.dumps(snapshot_after_undo),
         is_undone=False,
-        created_at=datetime.utcnow()
+        created_at=now_utc
     )
     db.add(undo_audit_log)
     db.commit()
+    db.refresh(reg)
+    _sync_reg_to_sheets(reg)
 
     return {
         "success": True,
@@ -1271,6 +1461,7 @@ async def delete_registration_api(
 
     db.delete(reg)
     db.commit()
+    _delete_reg_from_sheets(team_code)
 
     return {
         "success": True,

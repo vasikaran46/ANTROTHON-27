@@ -8,6 +8,12 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 
 from dotenv import load_dotenv
+from app.config import (
+    utc_now_naive,
+    format_ist_datetime,
+    format_ist_date,
+    format_ist_time,
+)
 from sqlalchemy import (
     create_engine,
     Column,
@@ -221,8 +227,36 @@ class Registration(Base):
     admin_notes = Column(Text, nullable=True)
     finalist_paid = Column(Boolean, default=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now_naive)
+    updated_at = Column(DateTime, default=utc_now_naive, onupdate=utc_now_naive)
+    registered_at_ist = Column(String(64), default=lambda: format_ist_datetime(utc_now_naive()), nullable=True)
+
+    def get_registered_at_ist(self, include_seconds: bool = True) -> str:
+        """Returns the participant registration timestamp formatted in IST."""
+        if self.created_at:
+            return format_ist_datetime(self.created_at, include_seconds=include_seconds)
+        return self.registered_at_ist or "-"
+
+    def get_registered_date_ist(self) -> str:
+        """Returns the participant registration calendar date formatted in IST."""
+        if self.created_at:
+            return format_ist_date(self.created_at)
+        return "-"
+
+    def get_registered_time_ist(self, include_seconds: bool = True) -> str:
+        """Returns the participant registration wall-clock time formatted in IST."""
+        if self.created_at:
+            return format_ist_time(self.created_at, include_seconds=include_seconds)
+        return "-"
+
+    def get_updated_at_ist(self, include_seconds: bool = True) -> str:
+        """Returns the last update timestamp formatted in IST."""
+        dt = self.updated_at or self.created_at
+        return format_ist_datetime(dt, include_seconds=include_seconds) if dt else "-"
+
+    def get_payment_timestamp_ist(self, include_seconds: bool = True) -> str:
+        """Returns the recorded payment timestamp formatted in IST."""
+        return format_ist_datetime(self.payment_timestamp, include_seconds=include_seconds) if self.payment_timestamp else "-"
 
     def get_members(self) -> List[Dict[str, Any]]:
         try:
@@ -274,11 +308,27 @@ class Registration(Base):
             "status": self.status,
             "admin_notes": self.admin_notes or "",
             "finalist_paid": self.finalist_paid,
+            "registered_at_ist": self.get_registered_at_ist(),
+            "registered_date_ist": self.get_registered_date_ist(),
+            "registered_time_ist": self.get_registered_time_ist(),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at_ist": self.get_updated_at_ist(),
+            "payment_timestamp_ist": self.get_payment_timestamp_ist(),
         }
 
     def apply_dict(self, data: Dict[str, Any]):
         for key, val in data.items():
-            if key in ("id", "created_at", "updated_at"):
+            if key in (
+                "id",
+                "created_at",
+                "updated_at",
+                "registered_at_ist",
+                "registered_date_ist",
+                "registered_time_ist",
+                "updated_at_ist",
+                "payment_timestamp_ist",
+            ):
                 continue
             if key == "members":
                 self.set_members(val)
@@ -309,7 +359,7 @@ class RegistrationAuditLog(Base):
     snapshot_after = Column(Text, nullable=False)   # Full JSON dict after edit
     is_undone = Column(Boolean, default=False)
     undone_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now_naive)
 
     def get_changes(self) -> Dict[str, Any]:
         try:
@@ -330,20 +380,7 @@ class RegistrationAuditLog(Base):
             return {}
 
     def get_created_at_ist(self) -> str:
-        import datetime as dt_mod
-        try:
-            from zoneinfo import ZoneInfo
-            ist_tz = ZoneInfo("Asia/Kolkata")
-        except Exception:
-            ist_tz = dt_mod.timezone(dt_mod.timedelta(hours=5, minutes=30), name="IST")
-        
-        utc_dt = self.created_at
-        if utc_dt:
-            if utc_dt.tzinfo is None:
-                utc_dt = utc_dt.replace(tzinfo=dt_mod.timezone.utc)
-            local_dt = utc_dt.astimezone(ist_tz)
-            return local_dt.strftime("%d %b %Y, %I:%M %p IST")
-        return "-"
+        return format_ist_datetime(self.created_at, include_seconds=False)
 
 
 class PreRegistrationAlert(Base):
@@ -354,7 +391,7 @@ class PreRegistrationAlert(Base):
     email = Column(String(128), index=True, nullable=False)
     college = Column(String(256), nullable=True)
     track_interest = Column(String(128), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now_naive)
 
 
 def init_db():
@@ -382,7 +419,8 @@ def init_db():
                     ("leader_degree", "VARCHAR(128)"),
                     ("leader_gender", "VARCHAR(32)"),
                     ("payment_screenshot_filename", "VARCHAR(256)"),
-                    ("payment_screenshot_url", "VARCHAR(512)")
+                    ("payment_screenshot_url", "VARCHAR(512)"),
+                    ("registered_at_ist", "VARCHAR(64)"),
                 ]
                 for col_name, col_type in new_cols:
                     if col_name not in columns:
@@ -397,6 +435,7 @@ def init_db():
                     conn.execute(text("ALTER TABLE registrations ADD COLUMN IF NOT EXISTS leader_gender VARCHAR(32);"))
                     conn.execute(text("ALTER TABLE registrations ADD COLUMN IF NOT EXISTS payment_screenshot_filename VARCHAR(256);"))
                     conn.execute(text("ALTER TABLE registrations ADD COLUMN IF NOT EXISTS payment_screenshot_url VARCHAR(512);"))
+                    conn.execute(text("ALTER TABLE registrations ADD COLUMN IF NOT EXISTS registered_at_ist VARCHAR(64);"))
                     conn.commit()
                 except Exception as pg_err:
                     logger.debug("PostgreSQL column verification note: %s", pg_err)
