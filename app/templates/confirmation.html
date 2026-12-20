@@ -24,7 +24,13 @@
         </div>
       </div>
 
-      <span class="term-badge term-badge-green" style="margin-bottom:12px;">APPLICATION CONFIRMED // PAYMENT RECORDED</span>
+      <span class="term-badge term-badge-green" style="margin-bottom:12px;">
+        {% if registration.payment_mode == 'free' or registration.payment_status == 'free' or (registration.amount_paid or 0) == 0 %}
+        APPLICATION CONFIRMED // FREE ROUND 1 ENTRY
+        {% else %}
+        APPLICATION CONFIRMED // PAYMENT RECORDED
+        {% endif %}
+      </span>
       <h1 style="font-size:clamp(22px, 5vw, 32px); color:#fff; margin-bottom:6px; letter-spacing:0.04em;">REGISTRATION SUCCESSFUL</h1>
       <p style="color:var(--term-steel); font-size:15px; margin-bottom:22px; max-width:640px; margin-left:auto; margin-right:auto;">
         Your team application for <strong>ANTROTHON’27</strong> has been securely logged into the <strong>Patrician Institution Innovation Council (PIIC)</strong> registry.
@@ -122,8 +128,12 @@
             <span style="color:#fff;">{{ registration.member_count }} Members Total</span>
           </div>
           <div>
-            <span style="color:var(--term-steel); display:block; font-size:11px; font-family:var(--font-tactical);">PAYMENT STATUS</span>
+            <span style="color:var(--term-steel); display:block; font-size:11px; font-family:var(--font-tactical);">REGISTRATION FEE</span>
+            {% if registration.payment_mode == 'free' or registration.payment_status == 'free' or (registration.amount_paid or 0) == 0 %}
+            <span class="status-badge paid">FREE ENTRY (&#8377;0)</span>
+            {% else %}
             <span class="status-badge paid">{{ registration.payment_status }} (&#8377;{{ registration.amount_paid }})</span>
+            {% endif %}
           </div>
           <div>
             <span style="color:var(--term-steel); display:block; font-size:11px; font-family:var(--font-tactical);">REGISTERED DATE &amp; TIME</span>
@@ -175,7 +185,10 @@
 
       <!-- Financial Transaction Data -->
       <div style="text-align:left; font-family:var(--font-tactical); font-size:12px; color:var(--term-steel); background:rgba(8,10,14,0.6); padding:14px; border-radius:4px; margin-bottom:28px; word-break:break-all; overflow-wrap:anywhere;">
-        {% if registration.payment_mode == 'bank_transfer' %}
+        {% if registration.payment_mode == 'free' or registration.payment_status == 'free' or (registration.amount_paid or 0) == 0 %}
+        <div>REGISTRATION TIER: ROUND 1 ONLINE SUBMISSION // FEE STATUS: <strong style="color:var(--term-green);">FREE (&#8377;0)</strong></div>
+        <div>FINALIST NOTE: &#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }}/participant finalist fee applies only if shortlisted on 30 Dec 2026.</div>
+        {% elif registration.payment_mode == 'bank_transfer' %}
         <div>PAYMENT METHOD: BANK ACCOUNT TRANSFER // REFERENCE ID / UTR: <strong style="color:var(--term-cyan);">{{ registration.razorpay_payment_id or 'BANK_RECORDED' }}</strong></div>
         <div>ACCOUNT NAME: {{ settings.BANK_ACCOUNT_NAME }} &bull; A/C NO: {{ settings.BANK_ACCOUNT_NUMBER }} &bull; IFSC: {{ settings.BANK_IFSC }}</div>
         {% elif registration.payment_mode == 'upi_qr' %}

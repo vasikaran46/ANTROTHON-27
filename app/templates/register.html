@@ -352,11 +352,38 @@
                 <span id="sum-ppt-file" style="color:var(--term-cyan); font-family:var(--font-tactical); font-size:13px;">Not Selected</span>
               </div>
               <div class="summary-row" style="border-bottom:none;">
+                {% if settings.is_free_registration %}
+                <span style="color:var(--term-steel);">Round 1 Registration Fee:</span>
+                <span style="color:var(--term-green); font-family:var(--font-tactical); font-size:13px; font-weight:bold;">FREE (&#8377;0 — No Payment Required)</span>
+                {% else %}
                 <span style="color:var(--term-steel);">Payment Screenshot:</span>
                 <span id="sum-screenshot-file" style="color:var(--term-green); font-family:var(--font-tactical); font-size:13px;">Not Selected</span>
+                {% endif %}
               </div>
             </div>
 
+            {% if settings.is_free_registration %}
+            <!-- ================= FREE ROUND 1 ENTRY BANNER ================= -->
+            <div class="hud-panel" style="background:linear-gradient(180deg, rgba(14, 24, 18, 0.96) 0%, rgba(8, 12, 10, 0.98) 100%); border:1px solid var(--term-green); border-radius:4px; padding:24px 20px; margin-bottom:24px; box-shadow:0 0 30px rgba(0, 230, 118, 0.14);">
+              <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(0,230,118,0.25); padding-bottom:10px; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
+                <div style="font-family:var(--font-tactical); font-size:13px; font-weight:700; color:var(--term-green); letter-spacing:0.05em;">
+                  // ROUND 1 REGISTRATION FEE: FREE (&#8377;0)
+                </div>
+                <div class="term-badge term-badge-green" style="font-size:11px;">
+                  NO PAYMENT REQUIRED FOR STAGE 1
+                </div>
+              </div>
+              <p style="font-size:14px; color:#e2e8f0; line-height:1.65; margin:0 0 12px;">
+                Initial registration and online Idea PPT submission for <strong>ANTROTHON'27</strong> are completely <strong style="color:var(--term-green);">FREE</strong>. No bank transfer, UTR, or payment screenshot is required to submit your team application.
+              </p>
+              <div class="hud-panel" style="background:rgba(0, 230, 118, 0.06); border-color:rgba(0, 230, 118, 0.28); padding:10px 14px; border-radius:4px; margin:0;">
+                <p style="font-size:12.5px; color:#cbd5e1; line-height:1.5; margin:0;">
+                  <strong style="color:var(--term-green);">&#10004; IMMEDIATE TICKET GENERATION:</strong> 
+                  Click <strong>Confirm &amp; Submit Registration</strong> below to log your team instantly, get your <strong>Team Identification Code</strong>, and unlock your <strong>Official WhatsApp Community</strong> link. <em>(The &#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }}/participant finalist fee applies only if your team is shortlisted on 30 Dec 2026.)</em>
+                </p>
+              </div>
+            </div>
+            {% else %}
             <!-- ================= PAYMENT BLOCK (BANK TRANSFER OR UPI QR) ================= -->
             <div class="hud-panel" style="background:linear-gradient(180deg, rgba(14, 18, 26, 0.98) 0%, rgba(8, 10, 14, 0.98) 100%); border:1px solid var(--term-red); border-radius:4px; padding:24px 20px; margin-bottom:24px; box-shadow:0 0 30px rgba(255, 208, 0, 0.12);">
               <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,208,0,0.25); padding-bottom:10px; margin-bottom:18px; flex-wrap:wrap; gap:8px;">
@@ -509,11 +536,16 @@
                 </div>
               </div>
             </div>
+            {% endif %}
 
             <div class="hud-panel" style="background:rgba(0, 230, 118, 0.05); border-color:rgba(0, 230, 118, 0.25); margin-bottom:24px; width:100%; box-sizing:border-box;">
               <p style="font-size:13px; color:#cbd5e1; line-height:1.6; margin:0; word-break:break-word;">
                 <strong style="color:var(--term-green);">&#9670; SUBMISSION VERIFICATION:</strong> 
+                {% if settings.is_free_registration %}
+                Please verify that your Team Name, Track, Leader &amp; Crew credentials, and Idea Presentation file are all complete and accurate. 
+                {% else %}
                 Please verify that your Team Name, Track, Leader &amp; Crew credentials, Idea Presentation file, UTR / Reference ID, and Payment Screenshot are all complete and accurate. 
+                {% endif %}
                 Click <strong>Confirm &amp; Submit Registration</strong> below to finalize your registration with PIIC.
               </p>
             </div>
@@ -541,15 +573,18 @@
 {% endblock %}
 
 {% block extra_js %}
+{% if not settings.is_free_registration and settings.PAYMENT_MODE == 'razorpay' %}
 <!-- Razorpay Checkout JS CDN (Fallback) -->
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+{% endif %}
 <script>
   window.IS_PREVIEW_MODE = false;
   window.APP_CONFIG = {
     minTeamMembers: {{ settings.MIN_TEAM_MEMBERS }},
     maxTeamMembers: {{ settings.MAX_TEAM_MEMBERS }},
     registrationFeeInr: {{ settings.REGISTRATION_FEE_INR }},
-    paymentMode: "{{ settings.PAYMENT_MODE }}"
+    paymentMode: "{{ settings.PAYMENT_MODE }}",
+    isFreeRegistration: {{ 'true' if settings.is_free_registration else 'false' }}
   };
   function copyPaymentValue(text, btn) {
     navigator.clipboard.writeText(text);
@@ -564,5 +599,5 @@
     copyPaymentValue('{{ settings.UPI_ID }}', document.getElementById('btn-copy-upi'));
   }
 </script>
-<script src="/static/js/register.js?v=29"></script>
+<script src="/static/js/register.js?v=31"></script>
 {% endblock %}

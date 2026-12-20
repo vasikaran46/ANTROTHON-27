@@ -12,7 +12,12 @@ const totalSteps = 3;
 // Dynamic Crew & Fee configuration from server environment
 const MIN_TEAM_MEMBERS = (window.APP_CONFIG && window.APP_CONFIG.minTeamMembers) || 3;
 const MAX_TEAM_MEMBERS = (window.APP_CONFIG && window.APP_CONFIG.maxTeamMembers) || 4;
-const REG_FEE_INR = (window.APP_CONFIG && window.APP_CONFIG.registrationFeeInr) || 200;
+const REG_FEE_INR = (window.APP_CONFIG && typeof window.APP_CONFIG.registrationFeeInr === 'number')
+  ? window.APP_CONFIG.registrationFeeInr
+  : 0;
+const IS_FREE_REGISTRATION = !!(window.APP_CONFIG && (
+  window.APP_CONFIG.isFreeRegistration || REG_FEE_INR <= 0 || window.APP_CONFIG.paymentMode === 'free'
+));
 
 // Dynamic initial crew members list:
 // Leader is Member #1, so crew members are from 2 to MIN_TEAM_MEMBERS
@@ -32,6 +37,10 @@ for (let i = 2; i <= MIN_TEAM_MEMBERS; i++) {
 
 let selectedPptFile = null;
 let selectedScreenshotFile = null;
+let uploadedFilesCache = {
+  ppt: null,
+  screenshot: null
+};
 
 function renderMembersContainer() {
   const container = document.getElementById('members-container');
@@ -395,6 +404,10 @@ function isDirectPaymentMode() {
 }
 
 function validateDirectPaymentInputs(onResetButton) {
+  if (IS_FREE_REGISTRATION) {
+    return { valid: true, utr: '', screenshot: null };
+  }
+
   const upiInput = document.getElementById('upi_transaction_id');
   const upiVal = upiInput ? upiInput.value.trim() : '';
   const screenshotInput = document.getElementById('payment_screenshot');
@@ -425,6 +438,17 @@ function validateDirectPaymentInputs(onResetButton) {
 
 async function validateCurrentStep(step) {
   if (step === 1) {
+    // Sync DOM values first so browser autofill never leaves membersList stale
+    const membersContainer = document.getElementById('members-container');
+    if (membersContainer) {
+      membersContainer.querySelectorAll('[data-idx][data-field]').forEach(el => {
+        const idx = parseInt(el.dataset.idx, 10);
+        const field = el.dataset.field;
+        if (membersList[idx] && field) {
+          membersList[idx][field] = (el.value || '').trim();
+        }
+      });
+    }
     const teamNameInput = document.getElementById('team_name');
     const teamName = teamNameInput?.value.trim();
     const collegeName = document.getElementById('college_name')?.value.trim();
@@ -621,6 +645,7 @@ function handleFileSelection(file) {
   const resetFileUI = () => {
     dropZone?.classList.remove('has-file');
     selectedPptFile = null;
+    uploadedFilesCache.ppt = null;
     if (fileInput) fileInput.value = '';
     if (labelEl) labelEl.textContent = 'Click to Browse or Drag & Drop Presentation File';
     if (infoEl) infoEl.innerHTML = 'Formats: <strong>.pptx, .ppt, .pdf</strong> &bull; Size: <strong>Up to 10MB</strong> &bull; Direct Google Drive Storage';
@@ -662,6 +687,7 @@ function handleFileSelection(file) {
 
   if (errorEl) errorEl.style.display = 'none';
   selectedPptFile = file;
+  uploadedFilesCache.ppt = null;
 
   if (labelEl) labelEl.textContent = `Attached: ${file.name}`;
   if (infoEl) infoEl.textContent = `Size: ${formatBytes(file.size)} • Ready for upload`;
@@ -757,6 +783,7 @@ function handleScreenshotSelection(file) {
     dropZone?.classList.remove('has-file');
     if (dropZone) dropZone.style.borderColor = 'var(--term-green)';
     selectedScreenshotFile = null;
+    uploadedFilesCache.screenshot = null;
     if (fileInput) fileInput.value = '';
     if (labelEl) labelEl.textContent = 'Click to Browse or Drag & Drop Screenshot';
     if (infoEl) infoEl.innerHTML = 'PNG, JPG, WEBP, or PDF &bull; Saved directly to Google Drive for jury review';
@@ -800,6 +827,7 @@ function handleScreenshotSelection(file) {
 
   if (errorEl) errorEl.style.display = 'none';
   selectedScreenshotFile = file;
+  uploadedFilesCache.screenshot = null;
 
   if (labelEl) labelEl.textContent = `Attached: ${file.name}`;
   if (infoEl) infoEl.textContent = `Size: ${formatBytes(file.size)} • Ready to upload to Google Drive`;
@@ -908,6 +936,152 @@ function populateReviewSummary() {
   }
 }
 
+const DIRECT_UPLOAD_MAX_BYTES = Math.floor(2.5 * 1024 * 1024);
+const CHUNK_UPLOAD_BYTES = Math.floor(1.8 * 1024 * 1024);
+
+async function parseApiResponse(res, fallbackMsg) {
+  let rawText = '';
+  try {
+    rawText = await res.text();
+    return JSON.parse(rawText);
+  } catch (err) {
+    if (res.status === 413) {
+      return {
+        success: false,
+        message: 'Upload size exceeded server limit (HTTP 413). Please ensure your presentation file is under 10MB and try again.'
+      };
+    }
+    if (res.status === 504 || res.status === 502) {
+      return {
+        success: false,
+        message: `Cloud storage upload timed out (HTTP ${res.status}). Please check your internet connection and try again.`
+      };
+    }
+    return {
+      success: false,
+      message: `${fallbackMsg} (HTTP ${res.status}). Please try again.`
+    };
+  }
+}
+
+function generateUploadId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '');
+  }
+  return 'up_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+}
+
+async function compressImageIfNeeded(file, maxBytesTarget = 1200 * 1024) {
+  if (!file || !file.type || !file.type.startsWith('image/') || file.size <= maxBytesTarget) {
+    return file;
+  }
+  const imgUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    const maxDim = 1800;
+    let width = img.naturalWidth || img.width;
+    let height = img.naturalHeight || img.height;
+    if (width > maxDim || height > maxDim) {
+      const scale = Math.min(maxDim / width, maxDim / height);
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, width, height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+      if (blob && blob.size > 0 && blob.size < file.size) {
+        const baseName = file.name.replace(/\.[^.]+$/, '');
+        return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: file.lastModified });
+      }
+    }
+  } catch (err) {
+    console.warn('Screenshot compression skipped:', err);
+  } finally {
+    URL.revokeObjectURL(imgUrl);
+  }
+  return file;
+}
+
+async function uploadFileWithChunkFallback(file, fileKind, teamName, onProgressText) {
+  const fileKey = `${fileKind}:${file.name}:${file.size}:${file.lastModified || 0}`;
+  const cached = uploadedFilesCache[fileKind];
+  if (cached && cached.key === fileKey && cached.token) {
+    return cached.token;
+  }
+
+  const labelWord = fileKind === 'screenshot' ? 'PAYMENT RECEIPT' : 'PRESENTATION';
+  const fileToSend = fileKind === 'screenshot' ? await compressImageIfNeeded(file) : file;
+
+  if (fileToSend.size <= DIRECT_UPLOAD_MAX_BYTES) {
+    if (onProgressText) onProgressText(`UPLOADING ${labelWord}...`);
+    const fd = new FormData();
+    fd.append('file', fileToSend);
+    fd.append('file_kind', fileKind);
+    fd.append('team_name', teamName);
+
+    const res = await fetch('/api/upload-file', { method: 'POST', body: fd });
+    const data = await parseApiResponse(res, `${labelWord} upload failed`);
+    if (!res.ok || !data.success || !data.upload_token) {
+      throw new Error(data.message || `${labelWord} upload failed. Please try again.`);
+    }
+    uploadedFilesCache[fileKind] = { key: fileKey, token: data.upload_token };
+    return data.upload_token;
+  }
+
+  const uploadId = generateUploadId();
+  const totalChunks = Math.ceil(fileToSend.size / CHUNK_UPLOAD_BYTES);
+
+  for (let idx = 0; idx < totalChunks; idx++) {
+    if (onProgressText) onProgressText(`UPLOADING ${labelWord} (${idx + 1}/${totalChunks})...`);
+    const start = idx * CHUNK_UPLOAD_BYTES;
+    const end = Math.min(start + CHUNK_UPLOAD_BYTES, fileToSend.size);
+    const chunkBlob = fileToSend.slice(start, end);
+
+    const cfd = new FormData();
+    cfd.append('upload_id', uploadId);
+    cfd.append('chunk_index', String(idx));
+    cfd.append('total_chunks', String(totalChunks));
+    cfd.append('file_kind', fileKind);
+    cfd.append('filename', fileToSend.name);
+    cfd.append('chunk', chunkBlob, fileToSend.name);
+
+    const chunkRes = await fetch('/api/upload-file/chunk', { method: 'POST', body: cfd });
+    const chunkData = await parseApiResponse(chunkRes, `Failed to upload ${labelWord} part ${idx + 1}`);
+    if (!chunkRes.ok || !chunkData.success) {
+      throw new Error(chunkData.message || `Failed uploading ${labelWord} chunk ${idx + 1}.`);
+    }
+  }
+
+  if (onProgressText) onProgressText(`SAVING ${labelWord} TO GOOGLE DRIVE...`);
+  const completeRes = await fetch('/api/upload-file/complete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      upload_id: uploadId,
+      total_chunks: totalChunks,
+      file_kind: fileKind,
+      filename: fileToSend.name,
+      team_name: teamName
+    })
+  });
+  const completeData = await parseApiResponse(completeRes, `Failed to finalize ${labelWord}`);
+  if (!completeRes.ok || !completeData.success || !completeData.upload_token) {
+    throw new Error(completeData.message || `Could not save ${labelWord} to Google Drive. Please try again.`);
+  }
+
+  uploadedFilesCache[fileKind] = { key: fileKey, token: completeData.upload_token };
+  return completeData.upload_token;
+}
+
 // Submitting Registration & Initiating Payment
 async function initiateRegistrationAndPayment() {
   const payBtn = document.getElementById('btn-proceed-pay');
@@ -926,11 +1100,45 @@ async function initiateRegistrationAndPayment() {
     return;
   }
 
+  const teamName = document.getElementById('team_name').value.trim();
+  const fileInput = document.getElementById('idea_ppt');
+  const fileToUpload = selectedPptFile || (fileInput && fileInput.files ? fileInput.files[0] : null);
+
   payBtn.disabled = true;
+  payBtn.textContent = 'PREPARING REGISTRATION...';
+
+  let pptUploadToken = '';
+  let screenshotUploadToken = '';
+
+  try {
+    if (fileToUpload) {
+      pptUploadToken = await uploadFileWithChunkFallback(
+        fileToUpload,
+        'ppt',
+        teamName,
+        (statusMsg) => { payBtn.textContent = statusMsg; }
+      );
+    }
+
+    if (!IS_FREE_REGISTRATION && paymentCheck.screenshot) {
+      screenshotUploadToken = await uploadFileWithChunkFallback(
+        paymentCheck.screenshot,
+        'screenshot',
+        teamName,
+        (statusMsg) => { payBtn.textContent = statusMsg; }
+      );
+    }
+  } catch (uploadErr) {
+    console.error('Upload error:', uploadErr);
+    alert(uploadErr.message || 'File upload failed. Please check your connection and try again.');
+    resetSubmitBtn();
+    return;
+  }
+
   payBtn.textContent = 'TRANSMITTING REGISTRATION...';
 
   const formData = new FormData();
-  formData.append('team_name', document.getElementById('team_name').value.trim());
+  formData.append('team_name', teamName);
   formData.append('college_name', document.getElementById('college_name').value.trim());
   formData.append('track', document.getElementById('track').value);
 
@@ -954,17 +1162,11 @@ async function initiateRegistrationAndPayment() {
   if (paymentCheck.utr) {
     formData.append('upi_transaction_id', paymentCheck.utr);
   }
-
-  // File upload
-  const fileInput = document.getElementById('idea_ppt');
-  const fileToUpload = selectedPptFile || (fileInput && fileInput.files ? fileInput.files[0] : null);
-  if (fileToUpload) {
-    formData.append('idea_ppt', fileToUpload);
+  if (pptUploadToken) {
+    formData.append('ppt_upload_token', pptUploadToken);
   }
-
-  // Payment screenshot upload
-  if (paymentCheck.screenshot) {
-    formData.append('payment_screenshot', paymentCheck.screenshot);
+  if (screenshotUploadToken) {
+    formData.append('screenshot_upload_token', screenshotUploadToken);
   }
 
   try {
@@ -973,14 +1175,7 @@ async function initiateRegistrationAndPayment() {
       body: formData
     });
 
-    let data;
-    try {
-      data = await res.json();
-    } catch (parseErr) {
-      alert(`Server error (${res.status}). Please check network or try again.`);
-      resetSubmitBtn();
-      return;
-    }
+    const data = await parseApiResponse(res, 'Server error');
     if (!res.ok || !data.success) {
       alert(data.message || 'Registration failed. Please check form data.');
       resetSubmitBtn();

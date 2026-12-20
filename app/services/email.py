@@ -39,6 +39,7 @@ def _build_html_body(
     )
     safe_wa_url = html.escape(wa_url or "", quote=True)
     safe_instagram_url = html.escape(settings.INSTAGRAM_URL or "", quote=True)
+    reg_fee_text = "FREE (Round 1 Submission)" if settings.is_free_registration else f"&#8377;{settings.REGISTRATION_FEE_INR} per team"
     return f"""\
 <!DOCTYPE html>
 <html>
@@ -137,7 +138,7 @@ def _build_html_body(
       <strong>Event Details</strong>
       <ul>
         <li><strong>Event Dates:</strong> 8–9 January 2027</li>
-        <li><strong>Registration Fee:</strong> ₹{settings.REGISTRATION_FEE_INR} per team</li>
+        <li><strong>Registration Fee:</strong> {reg_fee_text}</li>
         <li><strong>Finalist Participation Fee:</strong> ₹{settings.FINALIST_FEE_PER_HEAD_INR} per participant (applicable only to shortlisted teams)</li>
         <li><strong>Tagline:</strong> Think Human. Innovate for Society.</li>
       </ul>
@@ -174,6 +175,7 @@ def _build_plain_body(
     """Build the plain-text email body as fallback."""
     wa_url = settings.get_whatsapp_url_for_track(track)
     registered_line = f"\nRegistered Date & Time: {registered_at_ist}" if registered_at_ist else ""
+    reg_fee_plain = "FREE (Round 1 Submission)" if settings.is_free_registration else f"Rs.{settings.REGISTRATION_FEE_INR} per team"
     return f"""\
 Dear {leader_name},
 
@@ -211,7 +213,7 @@ IMPORTANT INFORMATION
 EVENT DETAILS
 -------------
 - Event Dates: 8–9 January 2027
-- Registration Fee: Rs.{settings.REGISTRATION_FEE_INR} per team
+- Registration Fee: {reg_fee_plain}
 - Finalist Participation Fee: Rs.{settings.FINALIST_FEE_PER_HEAD_INR} per participant (applicable only to shortlisted teams)
 - Tagline: Think Human. Innovate for Society.
 

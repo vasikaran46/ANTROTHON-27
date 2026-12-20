@@ -61,11 +61,21 @@ def format_ist_time(
     fmt = "%I:%M:%S %p IST" if include_seconds else "%I:%M %p IST"
     return local_dt.strftime(fmt)
 
+def _safe_env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        return int(str(raw).strip())
+    except ValueError:
+        return default
+
+
 class Settings:
     APP_ENV: str = os.getenv("APP_ENV", "development")
     SECRET_KEY: str = os.getenv("SECRET_KEY", "cyberdyne_t800_antrothon_secret_key_2027")
     HOST: str = os.getenv("HOST", "127.0.0.1")
-    PORT: int = int(os.getenv("PORT", 8000))
+    PORT: int = _safe_env_int("PORT", 8000)
     
     # Admin Credentials
     ADMIN_USERNAME: str = os.getenv("ADMIN_USERNAME", "admin")
@@ -86,13 +96,13 @@ class Settings:
     SMTP_EMAIL: str = os.getenv("SMTP_EMAIL", "").strip()
     SMTP_APP_PASSWORD: str = os.getenv("SMTP_APP_PASSWORD", "").strip()
     SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
-    SMTP_PORT: int = int(os.getenv("SMTP_PORT", 587))
+    SMTP_PORT: int = _safe_env_int("SMTP_PORT", 587)
     
     # Fees & Members
-    REGISTRATION_FEE_INR: int = int(os.getenv("REGISTRATION_FEE_INR", 200))
-    FINALIST_FEE_PER_HEAD_INR: int = int(os.getenv("FINALIST_FEE_PER_HEAD_INR", 350))
-    MIN_TEAM_MEMBERS: int = int(os.getenv("MIN_TEAM_MEMBERS", 3))
-    MAX_TEAM_MEMBERS: int = int(os.getenv("MAX_TEAM_MEMBERS", 4))
+    REGISTRATION_FEE_INR: int = _safe_env_int("REGISTRATION_FEE_INR", 0)
+    FINALIST_FEE_PER_HEAD_INR: int = _safe_env_int("FINALIST_FEE_PER_HEAD_INR", 350)
+    MIN_TEAM_MEMBERS: int = _safe_env_int("MIN_TEAM_MEMBERS", 3)
+    MAX_TEAM_MEMBERS: int = _safe_env_int("MAX_TEAM_MEMBERS", 4)
     TOTAL_FINALISTS: int = 45
 
     # Google Drive Folders
@@ -107,7 +117,7 @@ class Settings:
     SITE_URL: str = os.getenv("SITE_URL", "https://antrothon.vercel.app").strip().rstrip("/")
 
     # Payment Mode, Bank Account & Direct UPI Configuration
-    PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "upi_qr").strip().lower()  # "upi_qr", "bank_transfer", or "razorpay"
+    PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "free").strip().lower()  # "free", "upi_qr", "bank_transfer", or "razorpay"
     BANK_ACCOUNT_NAME: str = os.getenv("BANK_ACCOUNT_NAME", "PATRICIAN COLLEGE EMPOWERMENT CELL").strip()
     BANK_ACCOUNT_NUMBER: str = os.getenv("BANK_ACCOUNT_NUMBER", "570202010009445").strip()
     BANK_NAME: str = os.getenv("BANK_NAME", "UNION BANK OF INDIA").strip()
@@ -156,6 +166,10 @@ class Settings:
             return True
         now = datetime.now()
         return self.registration_open_date <= now <= self.registration_deadline
+
+    @property
+    def is_free_registration(self) -> bool:
+        return self.REGISTRATION_FEE_INR <= 0 or self.PAYMENT_MODE == "free"
 
     @property
     def is_supabase_configured(self) -> bool:

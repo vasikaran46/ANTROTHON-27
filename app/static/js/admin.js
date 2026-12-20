@@ -121,8 +121,9 @@ async function openDossier(regIdOrData) {
   setText('dos-leader-dept', deptText || '-');
 
   // Payment
-  setText('dos-payment-status', (regData.payment_status || '').toUpperCase());
-  setText('dos-payment-id', regData.razorpay_payment_id || 'N/A');
+  const isFreeReg = (regData.payment_status === 'free' || Number(regData.amount_paid || 0) === 0);
+  setText('dos-payment-status', isFreeReg ? 'FREE ENTRY (₹0)' : (regData.payment_status || '').toUpperCase());
+  setText('dos-payment-id', regData.razorpay_payment_id || (isFreeReg ? 'Free (No Payment Required)' : 'N/A'));
   setText('dos-order-id', regData.razorpay_order_id || 'N/A');
   setText('dos-payment-timestamp', regData.payment_timestamp_ist || '-');
 
@@ -334,9 +335,10 @@ async function openEditModal(regIdOrData) {
   }
 
   // Status & Payment
+  const defaultRegFee = (typeof window.APP_CONFIG?.registrationFeeInr === 'number') ? window.APP_CONFIG.registrationFeeInr : 0;
   setVal('edit-status', regData.status || 'submitted');
-  setVal('edit-payment-status', regData.payment_status || 'paid');
-  setVal('edit-amount-paid', regData.amount_paid !== undefined ? regData.amount_paid : (window.APP_CONFIG?.registrationFeeInr || 200));
+  setVal('edit-payment-status', regData.payment_status || 'free');
+  setVal('edit-amount-paid', (regData.amount_paid !== undefined && regData.amount_paid !== null) ? regData.amount_paid : defaultRegFee);
   setVal('edit-admin-notes', regData.admin_notes);
 
   // Members
@@ -466,6 +468,8 @@ async function saveParticipantEdit() {
     return el ? el.value.trim() : fallback;
   };
 
+  const defaultFee = (typeof window.APP_CONFIG?.registrationFeeInr === 'number') ? window.APP_CONFIG.registrationFeeInr : 0;
+  const parsedAmount = parseInt(getVal('edit-amount-paid', String(defaultFee)), 10);
   const payload = {
     team_name: getVal('edit-team-name'),
     college_name: getVal('edit-college-name'),
@@ -484,8 +488,8 @@ async function saveParticipantEdit() {
     idea_ppt_filename: getVal('edit-ppt-filename'),
     idea_ppt_path: getVal('edit-ppt-path'),
     status: getVal('edit-status', 'submitted'),
-    payment_status: getVal('edit-payment-status', 'paid'),
-    amount_paid: parseInt(getVal('edit-amount-paid', String(window.APP_CONFIG?.registrationFeeInr || 200)), 10),
+    payment_status: getVal('edit-payment-status', 'free'),
+    amount_paid: Number.isNaN(parsedAmount) ? defaultFee : parsedAmount,
     admin_notes: getVal('edit-admin-notes'),
     members: editMembersList
   };

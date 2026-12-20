@@ -65,7 +65,15 @@
           <span style="color:var(--term-red);">&#9658;</span>
         </div>
         <div class="metric-value">{{ total_teams }}</div>
-        <div class="metric-sub">{{ paid_teams }} Paid Teams</div>
+        <div class="metric-sub">
+          {% if free_teams and paid_teams %}
+            {{ paid_teams }} Paid &bull; {{ free_teams }} Free
+          {% elif settings.is_free_registration %}
+            {{ completed_teams }} Confirmed Free Entries
+          {% else %}
+            {{ paid_teams }} Paid Teams
+          {% endif %}
+        </div>
       </div>
 
       <!-- Finalists Quota Tracker -->
@@ -254,9 +262,15 @@
               <td style="max-width:180px; font-size:13px;">{{ r.college_name or r.leader_college }}</td>
               <td style="text-align:center;"><span class="term-badge" style="font-size:10px;">{{ r.member_count }}</span></td>
               <td>
+                {% if r.payment_status == 'free' or (r.amount_paid or 0) == 0 %}
+                <span class="status-badge paid">
+                  Free (&#8377;0)
+                </span>
+                {% else %}
                 <span class="status-badge {{ 'paid' if r.payment_status == 'paid' else 'pending' }}">
                   {{ r.payment_status.title() }} (&#8377;{{ r.amount_paid }})
                 </span>
+                {% endif %}
                 {% if r.razorpay_payment_id %}
                 <div style="font-size:11px; font-family:var(--font-tactical); color:var(--term-cyan); margin-top:3px;" title="UTR / Transaction ID">
                   UTR: {{ r.razorpay_payment_id }}
@@ -605,6 +619,7 @@
           <div class="form-group">
             <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Payment Status</label>
             <select id="edit-payment-status" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+              <option value="free">Free (Round 1)</option>
               <option value="paid">Paid</option>
               <option value="pending">Pending</option>
               <option value="failed">Failed</option>
@@ -612,7 +627,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Amount Paid (&#8377;)</label>
-            <input type="number" id="edit-amount-paid" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" value="200">
+            <input type="number" id="edit-amount-paid" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" value="{{ settings.REGISTRATION_FEE_INR }}">
           </div>
           <div class="form-group" style="grid-column:1 / -1;">
             <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Notes</label>
@@ -686,5 +701,5 @@
     registrationFeeInr: {{ settings.REGISTRATION_FEE_INR }}
   };
 </script>
-<script src="/static/js/admin.js?v=30"></script>
+<script src="/static/js/admin.js?v=31"></script>
 {% endblock %}

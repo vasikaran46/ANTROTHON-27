@@ -165,8 +165,13 @@
       <div class="stat-item">
         <div class="hud-corner hud-corner-tl"></div>
         <div class="hud-corner hud-corner-br"></div>
+        {% if settings.is_free_registration %}
+        <div class="stat-val" style="color:var(--term-green);">FREE</div>
+        <div class="stat-desc">Round 1 Initial Registration</div>
+        {% else %}
         <div class="stat-val">&#8377;{{ settings.REGISTRATION_FEE_INR }}</div>
         <div class="stat-desc">Per Team Initial Registration</div>
+        {% endif %}
       </div>
       <div class="stat-item">
         <div class="hud-corner hud-corner-tl"></div>
@@ -486,6 +491,14 @@
         <div class="hud-corner hud-corner-tl"></div>
         <div class="hud-corner hud-corner-br"></div>
         <div class="term-badge" style="margin-bottom:12px;">TIER 1 // APPLICATION</div>
+        {% if settings.is_free_registration %}
+        <h3 class="tier-fee-amount" style="color:var(--term-green);">
+          FREE <span class="tier-fee-unit">/ ROUND 1 ENTRY</span>
+        </h3>
+        <p style="color:var(--term-steel); font-size:15px; margin-bottom:20px;">
+          Initial Round-1 team registration and online PPT idea submission are completely <strong>free (&#8377;0)</strong> for all eligible college teams.
+        </p>
+        {% else %}
         <h3 class="tier-fee-amount">
           &#8377;{{ settings.REGISTRATION_FEE_INR }} <span class="tier-fee-unit">/ PER TEAM</span>
         </h3>
@@ -493,6 +506,7 @@
           Initial application and synopsis evaluation fee. Teams must complete initial registration and payment 
           to be eligible for jury shortlisting.
         </p>
+        {% endif %}
         <ul style="list-style:none; font-size:14px; color:#cbd5e1; line-height:1.7;">
           <li>&#10003; Full Team Registration ({{ settings.MIN_TEAM_MEMBERS }} to {{ settings.MAX_TEAM_MEMBERS }} members)</li>
           <li>&#10003; Thematic Track Selection &amp; Mentorship Guide</li>
@@ -529,8 +543,13 @@
         </svg>
         <div style="font-size:14px; color:var(--term-steel); line-height:1.6;">
           <strong style="color:#fff;">CRITICAL PROTOCOL NOTICE:</strong> 
+          {% if settings.is_free_registration %}
+          First-round registration and Idea PPT submission are completely <strong>FREE</strong> and qualify your team for jury review, though submission alone does not guarantee finalist selection. 
+          The organizing committee and academic jury select the top 45 finalist teams (<strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }}/participant</strong> applies only if shortlisted) based on innovation, feasibility, societal impact, and technical execution.
+          {% else %}
           Payment of the initial registration fee (&#8377;{{ settings.REGISTRATION_FEE_INR }}/team) qualifies your submission for jury review but does not guarantee finalist selection. 
           The organizing committee and academic jury select the top 45 finalist teams based on innovation, feasibility, societal impact, and technical execution.
+          {% endif %}
         </div>
       </div>
     </div>
@@ -711,8 +730,13 @@
           <span class="faq-icon">&#9660;</span>
         </button>
         <div class="faq-content">
+          {% if settings.is_free_registration %}
+          Stage 1 (Round 1 Online Submission): <strong>Completely FREE (&#8377;0)</strong> — submit your team details and Idea PPT at no initial cost.<br>
+          Stage 2 (Shortlisted Finalists): On 30 December 2026, 45 finalist teams are selected. Only those 45 teams pay the finalist participation fee of <strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }} per head</strong> to attend the on-site 24-hour hackathon.
+          {% else %}
           Stage 1: When your team applies, you pay an initial registration fee of <strong>&#8377;{{ settings.REGISTRATION_FEE_INR }} per team</strong> {% if settings.PAYMENT_MODE == 'bank_transfer' %}via Bank Account Transfer (NEFT / IMPS / UPI){% else %}via UPI QR code or online payment{% endif %}.<br>
           Stage 2: On 30 December 2026, 45 finalist teams are selected. Only those 45 teams pay the finalist participation fee of <strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }} per head</strong> to attend the on-site 24-hour hackathon.
+          {% endif %}
         </div>
       </div>
 

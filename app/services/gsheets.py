@@ -169,6 +169,9 @@ def build_registration_row(reg: Any, serial_no: int = 1) -> List[Any]:
     status_label = STATUS_LABELS.get(raw_status, raw_status.replace("_", " ").title())
     created_dt = getattr(reg, "created_at", None)
     reg_ist_full = _format_ist(created_dt) or (getattr(reg, "registered_at_ist", "") or "")
+    tx_id = getattr(reg, "razorpay_payment_id", "") or ""
+    if not tx_id and ((getattr(reg, "payment_status", "") or "").lower() == "free" or int(getattr(reg, "amount_paid", 0) or 0) == 0):
+        tx_id = "FREE (Round 1)"
 
     return [
         int(serial_no),
@@ -180,7 +183,7 @@ def build_registration_row(reg: Any, serial_no: int = 1) -> List[Any]:
         int(getattr(reg, "member_count", 0) or 0),
         _safe_sheet_cell(getattr(reg, "track", "") or ""),
         _safe_sheet_cell(status_label),
-        _safe_sheet_cell(getattr(reg, "razorpay_payment_id", "") or ""),
+        _safe_sheet_cell(tx_id),
         _safe_sheet_cell(getattr(reg, "payment_screenshot_url", "") or ""),
         _safe_sheet_cell(getattr(reg, "idea_title", "") or getattr(reg, "project_title", "") or ""),
         _safe_sheet_cell(getattr(reg, "idea_ppt_path", "") or ""),
@@ -406,8 +409,10 @@ def apply_sheet_row_to_registration(reg: Any, row: List[Any], db: Any, Registrat
     # Col 10 (idx 9): Transaction ID
     if len(row) > 9:
         new_utr = cell_str(9)
+        if new_utr.upper() in ("FREE (ROUND 1)", "FREE", "-"):
+            new_utr = ""
         if new_utr != (reg.razorpay_payment_id or ""):
-            reg.razorpay_payment_id = new_utr[:128]
+            reg.razorpay_payment_id = new_utr[:128] or None
 
     # Col 11 (idx 10): Transaction Screenshot URL
     if len(row) > 10:

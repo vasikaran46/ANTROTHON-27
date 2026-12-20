@@ -9,6 +9,7 @@ from typing import Optional, List, Dict, Any
 
 from dotenv import load_dotenv
 from app.config import (
+    settings,
     utc_now_naive,
     format_ist_datetime,
     format_ist_date,
@@ -212,9 +213,9 @@ class Registration(Base):
     members_data = Column(Text, default="[]")  # JSON encoded list of member objects
 
     # Payment details
-    amount_paid = Column(Integer, default=int(os.getenv("REGISTRATION_FEE_INR", 200)))
-    payment_status = Column(String(32), default="pending")  # pending, paid, failed, simulated
-    payment_mode = Column(String(32), default="razorpay")   # razorpay, upi_qr, simulator
+    amount_paid = Column(Integer, default=lambda: settings.REGISTRATION_FEE_INR)
+    payment_status = Column(String(32), default="free")  # free, pending, paid, failed, simulated
+    payment_mode = Column(String(32), default="free")    # free, razorpay, upi_qr, bank_transfer, simulator
     razorpay_order_id = Column(String(128), nullable=True)
     razorpay_payment_id = Column(String(128), nullable=True)
     razorpay_signature = Column(String(256), nullable=True)
@@ -391,6 +392,21 @@ class PreRegistrationAlert(Base):
     email = Column(String(128), index=True, nullable=False)
     college = Column(String(256), nullable=True)
     track_interest = Column(String(128), nullable=True)
+    created_at = Column(DateTime, default=utc_now_naive)
+
+
+class TempUploadChunk(Base):
+    """Temporary base64 chunks so large file uploads stay below serverless body limits."""
+
+    __tablename__ = "temp_upload_chunks"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    upload_id = Column(String(64), index=True, nullable=False)
+    chunk_index = Column(Integer, nullable=False)
+    total_chunks = Column(Integer, nullable=False)
+    file_kind = Column(String(32), nullable=False)
+    filename = Column(String(256), nullable=False)
+    chunk_b64 = Column(Text, nullable=False)
     created_at = Column(DateTime, default=utc_now_naive)
 
 

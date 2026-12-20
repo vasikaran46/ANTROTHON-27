@@ -1,13 +1,16 @@
-import os
+import base64
+import hashlib
+import hmac
 import json
 import logging
-import uuid
+import os
 import re
 import secrets
 import time
+import uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Dict, Any, Tuple
 from dotenv import load_dotenv
 
 from fastapi import FastAPI, Request, Form, Depends, HTTPException, status, Query, UploadFile, File, BackgroundTasks
@@ -20,7 +23,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from app.config import settings, IST, utc_now_naive, to_ist, format_ist_datetime
-from app.database import init_db, get_db, SessionLocal, Registration, PreRegistrationAlert, RegistrationAuditLog, get_supabase_client
+from app.database import init_db, get_db, SessionLocal, Registration, PreRegistrationAlert, RegistrationAuditLog, TempUploadChunk, get_supabase_client
 from app.services.payment import payment_service
 from app.services.export import generate_excel_spreadsheet, generate_csv_spreadsheet
 
@@ -89,6 +92,21 @@ def _sync_all_to_sheets(db: Session) -> None:
         logger.warning("Google Sheets auto-sync skipped: %s", sheet_err)
 
 
+def _sync_registration_to_sheets(db: Session, reg: Registration) -> None:
+    """Fast single-row upsert to Google Sheets, falling back to full sync when needed."""
+    try:
+        _refresh_local_env()
+        from app.services.gsheets import gsheets_service
+        if not gsheets_service.is_configured():
+            return
+        ok, _ = gsheets_service.sync_registration(reg)
+        if not ok:
+            all_regs = db.query(Registration).order_by(Registration.created_at.asc(), Registration.id.asc()).all()
+            gsheets_service.sync_all(all_regs)
+    except Exception as sheet_err:
+        logger.warning("Google Sheets single-row auto-sync skipped: %s", sheet_err)
+
+
 def _sync_all_to_sheets_background() -> None:
     """Runs automatic Google Sheets reconciliation using an isolated DB session."""
     db_bg = SessionLocal()
@@ -117,7 +135,7 @@ def get_base_context(request: Request) -> dict:
 @app.get("/", response_class=HTMLResponse)
 async def home_page(request: Request, db: Session = Depends(get_db)):
     context = get_base_context(request)
-    total_reg = db.query(Registration).filter(Registration.payment_status == "paid").count()
+    total_reg = db.query(Registration).filter(Registration.payment_status.in_(("paid", "free"))).count()
     context["total_registered_teams"] = total_reg
     return templates.TemplateResponse(request=request, name="index.html", context=context)
 
@@ -184,6 +202,327 @@ async def nav_team():
 @app.get("/faq")
 async def nav_faq():
     return RedirectResponse("/#faq", status_code=status.HTTP_302_FOUND)
+
+# ----------------- FILE UPLOAD & SIGNED TOKEN HELPERS ----------------- #
+
+MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024
+MAX_CHUNK_BYTES = 4 * 1024 * 1024
+PPT_ALLOWED_EXTS = {".ppt", ".pptx", ".pdf"}
+SCREENSHOT_ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
+
+
+def _sign_uploaded_file_token(file_kind: str, raw_filename: str, saved_filename: str, file_url: str) -> str:
+    payload_dict = {
+        "kind": file_kind,
+        "filename": raw_filename[:256],
+        "saved_filename": saved_filename[:256],
+        "url": file_url[:512],
+        "exp": int(time.time()) + 7200,
+    }
+    payload_bytes = json.dumps(payload_dict, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    payload_b64 = base64.urlsafe_b64encode(payload_bytes).decode("ascii")
+    sig = hmac.new(settings.SECRET_KEY.encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{payload_b64}.{sig}"
+
+
+def _verify_uploaded_file_token(token: str, expected_kind: str) -> Optional[Dict[str, Any]]:
+    if not token or "." not in token:
+        return None
+    try:
+        payload_b64, sig = token.rsplit(".", 1)
+        expected_sig = hmac.new(
+            settings.SECRET_KEY.encode("utf-8"),
+            payload_b64.encode("ascii"),
+            hashlib.sha256,
+        ).hexdigest()
+        if not secrets.compare_digest(sig, expected_sig):
+            return None
+        payload_bytes = base64.urlsafe_b64decode(payload_b64.encode("ascii"))
+        data = json.loads(payload_bytes.decode("utf-8"))
+        if not isinstance(data, dict) or data.get("kind") != expected_kind:
+            return None
+        if int(data.get("exp", 0)) < int(time.time()):
+            return None
+        url = str(data.get("url") or "").strip()
+        if not url or not (url.startswith("/") or url.lower().startswith(("https://", "http://"))):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def _validate_upload_spec(file_kind: str, filename: str, size_bytes: Optional[int] = None) -> Optional[str]:
+    if file_kind not in ("ppt", "screenshot"):
+        return "Invalid upload file type."
+    clean_name = (filename or "").strip()
+    if not clean_name:
+        return "Uploaded file name is missing."
+    ext = Path(clean_name).suffix.lower()
+    if file_kind == "ppt":
+        if ext not in PPT_ALLOWED_EXTS:
+            return "Idea Presentation must be in .pptx, .ppt, or .pdf format."
+        if size_bytes is not None:
+            if size_bytes <= 0:
+                return "Uploaded Idea Presentation file is empty. Please upload a valid file."
+            if size_bytes > MAX_UPLOAD_FILE_BYTES:
+                return "Idea Presentation file size exceeds maximum limit of 10MB."
+    else:
+        if ext not in SCREENSHOT_ALLOWED_EXTS:
+            return "Payment Screenshot must be in .png, .jpg, .jpeg, .webp, or .pdf format."
+        if size_bytes is not None:
+            if size_bytes <= 0:
+                return "Uploaded Payment Screenshot file is empty. Please upload a valid receipt."
+            if size_bytes > MAX_UPLOAD_FILE_BYTES:
+                return "Payment Screenshot file size exceeds maximum limit of 10MB."
+    return None
+
+
+def _resolve_upload_mime_and_folder(file_kind: str, ext: str) -> Tuple[str, str]:
+    if file_kind == "ppt":
+        mime_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        if ext == ".pdf":
+            mime_type = "application/pdf"
+        elif ext == ".ppt":
+            mime_type = "application/vnd.ms-powerpoint"
+        folder_id = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "").strip() or settings.GOOGLE_DRIVE_FOLDER_ID
+        return mime_type, folder_id
+
+    mime_type = "image/jpeg"
+    if ext == ".png":
+        mime_type = "image/png"
+    elif ext == ".webp":
+        mime_type = "image/webp"
+    elif ext == ".pdf":
+        mime_type = "application/pdf"
+    folder_id = (
+        os.getenv("GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
+        or getattr(settings, "GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
+        or settings.GOOGLE_DRIVE_FOLDER_ID
+    )
+    return mime_type, folder_id
+
+
+def _build_upload_prefix(team_name: str = "", team_code: str = "") -> str:
+    if team_code:
+        return team_code
+    clean_team = re.sub(r"[^a-zA-Z0-9_-]", "_", (team_name or "").strip())[:24].strip("_")
+    suffix = secrets.token_hex(3).upper()
+    return f"ANTRO27_{clean_team}_{suffix}" if clean_team else f"ANTRO27_{suffix}"
+
+
+def _store_upload_bytes(
+    file_bytes: bytes,
+    raw_filename: str,
+    file_kind: str,
+    prefix_code: str,
+) -> Tuple[bool, str, str, Optional[str]]:
+    """Uploads PPT or Payment Screenshot to Google Drive, with local disk fallback outside serverless."""
+    _refresh_local_env()
+    safe_name = re.sub(r"[^a-zA-Z0-9_\.-]", "_", raw_filename)[:140]
+    ext = Path(raw_filename).suffix.lower()
+    saved_filename = (
+        f"{prefix_code}_Payment_Receipt_{safe_name}"
+        if file_kind == "screenshot"
+        else f"{prefix_code}_{safe_name}"
+    )[:256]
+
+    mime_type, target_folder = _resolve_upload_mime_and_folder(file_kind, ext)
+    from app.services.gdrive import gdrive_service
+
+    try:
+        upload_ok, drive_res, _file_id = gdrive_service.upload_file(
+            file_bytes=file_bytes,
+            filename=saved_filename,
+            mime_type=mime_type,
+            folder_id=target_folder,
+        )
+        if upload_ok and drive_res:
+            logger.info("[+] Uploaded %s to Google Drive (%s): %s", file_kind, target_folder, drive_res)
+            return True, drive_res, saved_filename, None
+        logger.warning("[!] Google Drive %s upload note: %s", file_kind, drive_res)
+    except Exception as drive_err:
+        drive_res = str(drive_err)
+        logger.warning("Google Drive %s upload error: %s", file_kind, drive_err)
+
+    if os.getenv("VERCEL") and gdrive_service.is_configured():
+        return False, "", saved_filename, f"Could not save {file_kind} to Google Drive ({drive_res}). Please try again."
+
+    # Local / non-serverless fallback
+    subdir = "receipts" if file_kind == "screenshot" else "ppt"
+    fallback_url = f"/static/uploads/{subdir}/{saved_filename}"
+    try:
+        target_dir = (
+            UPLOAD_PPT_DIR
+            if file_kind == "ppt"
+            else (BASE_DIR / "static" / "uploads" / "receipts")
+        )
+        target_dir.mkdir(parents=True, exist_ok=True)
+        with open(target_dir / saved_filename, "wb") as fh:
+            fh.write(file_bytes)
+    except Exception as write_err:
+        logger.warning("Local %s fallback write skipped: %s", file_kind, write_err)
+
+    return True, fallback_url, saved_filename, None
+
+
+@app.post("/api/upload-file")
+async def api_upload_file_direct(
+    file: UploadFile = File(...),
+    file_kind: str = Form("ppt"),
+    team_name: str = Form(""),
+):
+    """Single-request file upload endpoint for files safely under serverless request size limits."""
+    raw_filename = (file.filename or "").strip()
+    file_bytes = await file.read()
+    validation_err = _validate_upload_spec(file_kind, raw_filename, len(file_bytes))
+    if validation_err:
+        return JSONResponse(status_code=422, content={"success": False, "message": validation_err})
+
+    ok, file_url, saved_filename, err_msg = _store_upload_bytes(
+        file_bytes=file_bytes,
+        raw_filename=raw_filename,
+        file_kind=file_kind,
+        prefix_code=_build_upload_prefix(team_name=team_name),
+    )
+    if not ok:
+        return JSONResponse(status_code=502, content={"success": False, "message": err_msg or "File upload failed."})
+
+    token = _sign_uploaded_file_token(file_kind, raw_filename, saved_filename, file_url)
+    return {
+        "success": True,
+        "upload_token": token,
+        "url": file_url,
+        "filename": raw_filename,
+        "saved_filename": saved_filename,
+    }
+
+
+@app.post("/api/upload-file/chunk")
+async def api_upload_file_chunk(
+    upload_id: str = Form(...),
+    chunk_index: int = Form(...),
+    total_chunks: int = Form(...),
+    file_kind: str = Form("ppt"),
+    filename: str = Form(...),
+    chunk: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Stores a single <=2.5MB upload chunk so files up to 10MB bypass serverless 4.5MB caps."""
+    clean_upload_id = re.sub(r"[^a-zA-Z0-9_-]", "", (upload_id or "").strip())[:64]
+    if not clean_upload_id:
+        return JSONResponse(status_code=422, content={"success": False, "message": "Invalid upload session ID."})
+
+    if total_chunks < 1 or total_chunks > 20 or chunk_index < 0 or chunk_index >= total_chunks:
+        return JSONResponse(status_code=422, content={"success": False, "message": "Invalid upload chunk index."})
+
+    spec_err = _validate_upload_spec(file_kind, filename, None)
+    if spec_err:
+        return JSONResponse(status_code=422, content={"success": False, "message": spec_err})
+
+    chunk_bytes = await chunk.read()
+    if not chunk_bytes:
+        return JSONResponse(status_code=422, content={"success": False, "message": "Received an empty upload chunk."})
+    if len(chunk_bytes) > MAX_CHUNK_BYTES:
+        return JSONResponse(status_code=413, content={"success": False, "message": "Chunk exceeds maximum allowed chunk size."})
+
+    try:
+        if chunk_index == 0:
+            cutoff = utc_now_naive() - timedelta(hours=2)
+            db.query(TempUploadChunk).filter(TempUploadChunk.created_at < cutoff).delete(synchronize_session=False)
+
+        # Idempotent retry for a chunk index
+        db.query(TempUploadChunk).filter(
+            TempUploadChunk.upload_id == clean_upload_id,
+            TempUploadChunk.chunk_index == chunk_index,
+        ).delete(synchronize_session=False)
+
+        db.add(TempUploadChunk(
+            upload_id=clean_upload_id,
+            chunk_index=chunk_index,
+            total_chunks=total_chunks,
+            file_kind=file_kind,
+            filename=filename[:256],
+            chunk_b64=base64.b64encode(chunk_bytes).decode("ascii"),
+            created_at=utc_now_naive(),
+        ))
+        db.commit()
+    except Exception as chunk_err:
+        db.rollback()
+        logger.error("Chunk storage error (%s #%d): %s", clean_upload_id, chunk_index, chunk_err)
+        return JSONResponse(status_code=500, content={"success": False, "message": f"Failed to stage upload chunk: {chunk_err}"})
+
+    return {"success": True, "upload_id": clean_upload_id, "chunk_index": chunk_index}
+
+
+@app.post("/api/upload-file/complete")
+async def api_upload_file_complete(request: Request, db: Session = Depends(get_db)):
+    """Reassembles staged chunks, uploads to Google Drive, cleans up DB rows, and returns a signed token."""
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(status_code=400, content={"success": False, "message": "Invalid JSON payload."})
+
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"success": False, "message": "Invalid JSON object."})
+
+    clean_upload_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(body.get("upload_id", "")).strip())[:64]
+    try:
+        total_chunks = int(body.get("total_chunks") or 0)
+    except (ValueError, TypeError):
+        total_chunks = 0
+    file_kind = str(body.get("file_kind", "ppt")).strip()
+    filename = str(body.get("filename", "")).strip()
+    team_name = str(body.get("team_name", "")).strip()
+
+    if not clean_upload_id or total_chunks < 1 or total_chunks > 20:
+        return JSONResponse(status_code=422, content={"success": False, "message": "Invalid upload completion request."})
+
+    rows = (
+        db.query(TempUploadChunk)
+        .filter(TempUploadChunk.upload_id == clean_upload_id)
+        .order_by(TempUploadChunk.chunk_index.asc())
+        .all()
+    )
+
+    if len(rows) != total_chunks or [r.chunk_index for r in rows] != list(range(total_chunks)):
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Incomplete file chunks received. Please try submitting again."},
+        )
+
+    try:
+        file_bytes = b"".join(base64.b64decode(r.chunk_b64.encode("ascii")) for r in rows)
+    except Exception:
+        return JSONResponse(status_code=422, content={"success": False, "message": "Corrupted file chunk encoding."})
+    finally:
+        try:
+            db.query(TempUploadChunk).filter(TempUploadChunk.upload_id == clean_upload_id).delete(synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()
+
+    validation_err = _validate_upload_spec(file_kind, filename, len(file_bytes))
+    if validation_err:
+        return JSONResponse(status_code=422, content={"success": False, "message": validation_err})
+
+    ok, file_url, saved_filename, err_msg = _store_upload_bytes(
+        file_bytes=file_bytes,
+        raw_filename=filename,
+        file_kind=file_kind,
+        prefix_code=_build_upload_prefix(team_name=team_name),
+    )
+    if not ok:
+        return JSONResponse(status_code=502, content={"success": False, "message": err_msg or "Cloud upload failed."})
+
+    token = _sign_uploaded_file_token(file_kind, filename, saved_filename, file_url)
+    return {
+        "success": True,
+        "upload_token": token,
+        "url": file_url,
+        "filename": filename,
+        "saved_filename": saved_filename,
+    }
+
 
 # ----------------- REGISTRATION & PAYMENT API ----------------- #
 
@@ -366,6 +705,19 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             }
         )
 
+    # Normalize whitespace and enforce DB column limits safely
+    team_name = team_name[:128]
+    college_name = college_name[:256]
+    leader_name = leader_name[:128]
+    leader_email = leader_email[:128]
+    leader_phone = re.sub(r"\s+", " ", leader_phone)[:20]
+    leader_college = leader_college[:256]
+    leader_degree = leader_degree[:128]
+    leader_department = leader_department[:128]
+    leader_year = leader_year[:32]
+    leader_gender = leader_gender[:32]
+    leader_id_number = leader_id_number[:64]
+
     # Clean and validate each crew member (all fields compulsory)
     cleaned_members = []
     for idx, m in enumerate(members_list, start=2):
@@ -374,13 +726,13 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
                 status_code=422,
                 content={"success": False, "message": f"Invalid data submitted for Crew Member #{idx}."}
             )
-        m_name = str(m.get("name", "")).strip()
-        m_email = str(m.get("email", "")).strip().lower()
-        m_phone = str(m.get("phone", "")).strip()
-        m_gender = str(m.get("gender", "")).strip()
-        m_degree = str(m.get("degree", "")).strip()
-        m_dept = str(m.get("department", "")).strip()
-        m_year = str(m.get("year", "")).strip()
+        m_name = str(m.get("name", "")).strip()[:128]
+        m_email = str(m.get("email", "")).strip().lower()[:128]
+        m_phone = re.sub(r"\s+", " ", str(m.get("phone", "")).strip())[:20]
+        m_gender = str(m.get("gender", "")).strip()[:32]
+        m_degree = str(m.get("degree", "")).strip()[:128]
+        m_dept = str(m.get("department", "")).strip()[:128]
+        m_year = str(m.get("year", "")).strip()[:32]
 
         if not (m_name and m_email and m_phone):
             return JSONResponse(
@@ -432,6 +784,23 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         })
     members_list = cleaned_members
 
+    # Check pre-uploaded signed tokens (used to bypass 4.5MB serverless limits cleanly)
+    ppt_upload_token = str(data.get("ppt_upload_token", "")).strip()
+    verified_ppt = _verify_uploaded_file_token(ppt_upload_token, "ppt") if ppt_upload_token else None
+    if ppt_upload_token and not verified_ppt:
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Presentation upload session expired or invalid. Please submit again."}
+        )
+
+    screenshot_upload_token = str(data.get("screenshot_upload_token", "")).strip()
+    verified_screenshot = _verify_uploaded_file_token(screenshot_upload_token, "screenshot") if screenshot_upload_token else None
+    if screenshot_upload_token and not verified_screenshot:
+        return JSONResponse(
+            status_code=422,
+            content={"success": False, "message": "Payment screenshot upload session expired or invalid. Please submit again."}
+        )
+
     # Validate compulsory Idea Presentation upload before touching Google Drive or DB
     idea_drive_link = str(data.get("idea_drive_link", "")).strip()
     if idea_drive_link and not idea_drive_link.lower().startswith(("https://", "http://")):
@@ -441,72 +810,46 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         )
     has_ppt_file = bool(idea_ppt_file and hasattr(idea_ppt_file, "filename") and idea_ppt_file.filename)
     ppt_bytes = None
-    ppt_ext = None
     ppt_raw_filename = None
 
-    if has_ppt_file:
-        ppt_raw_filename = idea_ppt_file.filename
-        ppt_ext = Path(ppt_raw_filename).suffix.lower()
-        if ppt_ext not in [".ppt", ".pptx", ".pdf"]:
+    if not verified_ppt:
+        if has_ppt_file:
+            ppt_raw_filename = idea_ppt_file.filename
+            ppt_bytes = await idea_ppt_file.read()
+            ppt_err = _validate_upload_spec("ppt", ppt_raw_filename, len(ppt_bytes))
+            if ppt_err:
+                return JSONResponse(status_code=422, content={"success": False, "message": ppt_err})
+        elif not idea_drive_link:
             return JSONResponse(
                 status_code=422,
-                content={"success": False, "message": "Idea Presentation must be in .pptx, .ppt, or .pdf format."}
+                content={"success": False, "message": "Idea Presentation file (.pptx, .ppt, or .pdf) upload is compulsory."}
             )
-        ppt_bytes = await idea_ppt_file.read()
-        if not ppt_bytes or len(ppt_bytes) == 0:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "message": "Uploaded Idea Presentation file is empty. Please upload a valid file."}
-            )
-        if len(ppt_bytes) > 10 * 1024 * 1024:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "message": "Idea Presentation file size exceeds maximum limit of 10MB."}
-            )
-    elif not idea_drive_link:
-        return JSONResponse(
-            status_code=422,
-            content={"success": False, "message": "Idea Presentation file (.pptx, .ppt, or .pdf) upload is compulsory."}
-        )
 
-    # Validate compulsory Payment UTR & Payment Screenshot for direct payment modes
+    # Validate compulsory Payment UTR & Payment Screenshot only when a registration fee applies
+    is_free_reg = settings.is_free_registration
     upi_transaction_id = str(data.get("upi_transaction_id", "")).strip()
     has_screenshot_file = bool(payment_screenshot_file and hasattr(payment_screenshot_file, "filename") and payment_screenshot_file.filename)
     screenshot_bytes = None
-    s_ext = None
     raw_s_filename = None
 
-    if settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
+    if not is_free_reg and settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
         if not upi_transaction_id or len(upi_transaction_id) < 6 or not re.search(r"[A-Za-z0-9]", upi_transaction_id):
             return JSONResponse(
                 status_code=422,
                 content={"success": False, "message": "Transaction Reference ID / UTR Number is compulsory (minimum 6 characters)."}
             )
-        if not has_screenshot_file:
+        if not has_screenshot_file and not verified_screenshot:
             return JSONResponse(
                 status_code=422,
                 content={"success": False, "message": "Payment Screenshot (Receipt) upload is compulsory."}
             )
 
-    if has_screenshot_file:
+    if not verified_screenshot and has_screenshot_file:
         raw_s_filename = payment_screenshot_file.filename
-        s_ext = Path(raw_s_filename).suffix.lower()
-        if s_ext not in [".png", ".jpg", ".jpeg", ".webp", ".pdf"]:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "message": "Payment Screenshot must be in .png, .jpg, .jpeg, .webp, or .pdf format."}
-            )
         screenshot_bytes = await payment_screenshot_file.read()
-        if not screenshot_bytes or len(screenshot_bytes) == 0:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "message": "Uploaded Payment Screenshot file is empty. Please upload a valid receipt."}
-            )
-        if len(screenshot_bytes) > 10 * 1024 * 1024:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "message": "Payment Screenshot file size exceeds maximum limit of 10MB."}
-            )
+        screen_err = _validate_upload_spec("screenshot", raw_s_filename, len(screenshot_bytes))
+        if screen_err:
+            return JSONResponse(status_code=422, content={"success": False, "message": screen_err})
 
     # Generate unique team code: ANTRO-27-XXXX (guaranteed unique)
     count_today = db.query(Registration).count() + 101
@@ -514,131 +857,56 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
     while db.query(Registration).filter(Registration.team_code == team_code).first():
         team_code = f"ANTRO-27-{count_today:03d}-{secrets.token_hex(3).upper()}"
 
-    # Handle Idea PPT upload & Cloud / Drive storage
+    # Resolve Idea PPT URL (from pre-uploaded token, direct multipart upload, or explicit Drive link)
     ppt_filename = None
     ppt_disk_path = None
 
+    if verified_ppt:
+        ppt_filename = str(verified_ppt.get("filename") or "")[:256]
+        ppt_disk_path = str(verified_ppt.get("url") or "")[:256]
+    elif has_ppt_file and ppt_bytes is not None:
+        ok_ppt, ppt_url, _saved_ppt, ppt_store_err = _store_upload_bytes(
+            file_bytes=ppt_bytes,
+            raw_filename=ppt_raw_filename,
+            file_kind="ppt",
+            prefix_code=team_code,
+        )
+        if not ok_ppt:
+            return JSONResponse(status_code=502, content={"success": False, "message": ppt_store_err or "PPT upload failed."})
+        ppt_filename = ppt_raw_filename[:256]
+        ppt_disk_path = ppt_url[:256]
+
     if idea_drive_link:
-        ppt_filename = "Google Drive Presentation"
-        ppt_disk_path = idea_drive_link
-
-    if has_ppt_file and ppt_bytes is not None:
-        safe_name = re.sub(r"[^a-zA-Z0-9_\.-]", "_", ppt_raw_filename)
-        saved_filename = f"{team_code}_{safe_name}"
-        ppt_filename = ppt_raw_filename
-        ppt_disk_path = f"/static/uploads/ppt/{saved_filename}"
-
-        save_path = None
-        try:
-            UPLOAD_PPT_DIR.mkdir(parents=True, exist_ok=True)
-            save_path = UPLOAD_PPT_DIR / saved_filename
-            with open(save_path, "wb") as f:
-                f.write(ppt_bytes)
-        except Exception as write_err:
-            logger.warning("Local disk write skipped (serverless environment): %s", write_err)
-            try:
-                import tempfile
-                tmp_dir = Path(tempfile.gettempdir()) / "antrothon_uploads"
-                tmp_dir.mkdir(parents=True, exist_ok=True)
-                save_path = tmp_dir / saved_filename
-                with open(save_path, "wb") as f:
-                    f.write(ppt_bytes)
-            except Exception:
-                save_path = None
-
-        # Upload directly to user's Google Drive (NO Supabase bucket used)
-        try:
-            from app.services.gdrive import gdrive_service
-            mime_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            if ppt_ext == ".pdf":
-                mime_type = "application/pdf"
-            elif ppt_ext == ".ppt":
-                mime_type = "application/vnd.ms-powerpoint"
-            
-            upload_success, drive_res, file_id = gdrive_service.upload_file(
-                file_bytes=ppt_bytes,
-                filename=saved_filename,
-                mime_type=mime_type
-            )
-            if upload_success:
-                ppt_disk_path = drive_res
-                logger.info("[+] PPT successfully uploaded directly to Google Drive: %s", drive_res)
-                # Remove local file now that it is stored directly in Google Drive
-                if save_path and save_path.exists():
-                    try:
-                        save_path.unlink()
-                    except Exception:
-                        pass
-            else:
-                logger.warning("[!] Google Drive direct upload could not proceed: %s", drive_res)
-        except Exception as drive_err:
-            logger.warning("Google Drive upload error: %s", drive_err)
-
-    # If Google Drive link was explicitly entered by participant, store it directly into Supabase
-    if idea_drive_link:
-        ppt_disk_path = idea_drive_link
+        ppt_disk_path = idea_drive_link[:256]
         if not ppt_filename:
             ppt_filename = "Google Drive Presentation"
 
-    # Process Payment Screenshot Upload (Saved to separate Google Drive folder)
+    # Resolve Payment Screenshot URL
     payment_screenshot_url = None
     payment_screenshot_filename = None
 
-    if has_screenshot_file and screenshot_bytes is not None:
-        try:
-            clean_s_filename = re.sub(r'[^a-zA-Z0-9_\.-]', '_', raw_s_filename)
-            saved_s_filename = f"{team_code}_Payment_Receipt_{clean_s_filename}"
-
-            s_mime = "image/jpeg"
-            if s_ext == ".png":
-                s_mime = "image/png"
-            elif s_ext == ".webp":
-                s_mime = "image/webp"
-            elif s_ext == ".pdf":
-                s_mime = "application/pdf"
-
-            # Check destination folder for payment screenshots (dynamically reload local .env if present)
-            env_file = BASE_DIR.parent / ".env"
-            if env_file.exists():
-                load_dotenv(env_file, override=True)
-            target_payment_folder = (
-                os.getenv("GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
-                or getattr(settings, "GOOGLE_DRIVE_PAYMENT_FOLDER_ID", "").strip()
-                or settings.GOOGLE_DRIVE_FOLDER_ID
-            )
-
-            # Upload directly to user's Google Drive
-            from app.services.gdrive import gdrive_service
-            s_upload_ok, s_drive_res, s_file_id = gdrive_service.upload_file(
+    if not is_free_reg:
+        if verified_screenshot:
+            payment_screenshot_filename = str(verified_screenshot.get("saved_filename") or "")[:256]
+            payment_screenshot_url = str(verified_screenshot.get("url") or "")[:512]
+        elif has_screenshot_file and screenshot_bytes is not None:
+            ok_scr, scr_url, saved_scr, scr_store_err = _store_upload_bytes(
                 file_bytes=screenshot_bytes,
-                filename=saved_s_filename,
-                mime_type=s_mime,
-                folder_id=target_payment_folder
+                raw_filename=raw_s_filename,
+                file_kind="screenshot",
+                prefix_code=team_code,
             )
-            if s_upload_ok:
-                payment_screenshot_url = s_drive_res
-                payment_screenshot_filename = saved_s_filename
-                logger.info("[+] Payment screenshot uploaded to Google Drive (%s): %s", target_payment_folder, s_drive_res)
-            else:
-                logger.warning("[!] Google Drive screenshot upload note (%s), storing local fallback", s_drive_res)
-                try:
-                    receipt_dir = BASE_DIR / "static" / "uploads" / "receipts"
-                    receipt_dir.mkdir(parents=True, exist_ok=True)
-                    with open(receipt_dir / saved_s_filename, "wb") as rf:
-                        rf.write(screenshot_bytes)
-                    payment_screenshot_url = f"/static/uploads/receipts/{saved_s_filename}"
-                    payment_screenshot_filename = saved_s_filename
-                except Exception as s_save_err:
-                    logger.error("Failed to save receipt locally: %s", s_save_err)
-        except Exception as s_err:
-            logger.error("Error processing payment screenshot upload: %s", s_err)
+            if not ok_scr:
+                return JSONResponse(status_code=502, content={"success": False, "message": scr_store_err or "Payment screenshot upload failed."})
+            payment_screenshot_url = scr_url[:512]
+            payment_screenshot_filename = saved_scr[:256]
 
     # Capture authoritative registration timestamp once for DB, ticket, email, and sheet
     reg_utc_now = utc_now_naive()
     reg_ist_str = format_ist_datetime(reg_utc_now)
 
-    if settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
-        # Direct Bank Transfer / UPI QR Code Payment Mode (College Authorized)
+    if is_free_reg or settings.PAYMENT_MODE in ("upi_qr", "bank_transfer"):
+        # Free Round-1 Mode OR Direct Bank Transfer / UPI QR Code Payment Mode
         reg = Registration(
             team_code=team_code,
             team_name=team_name,
@@ -661,13 +929,13 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             leader_gender=leader_gender,
             leader_id_number=leader_id_number,
             member_count=total_team_size,
-            amount_paid=settings.REGISTRATION_FEE_INR,
-            payment_status="paid",
-            payment_mode=settings.PAYMENT_MODE,
-            razorpay_payment_id=upi_transaction_id,
+            amount_paid=0 if is_free_reg else settings.REGISTRATION_FEE_INR,
+            payment_status="free" if is_free_reg else "paid",
+            payment_mode="free" if is_free_reg else settings.PAYMENT_MODE,
+            razorpay_payment_id=None if is_free_reg else upi_transaction_id,
             payment_timestamp=reg_utc_now,
-            payment_screenshot_filename=payment_screenshot_filename,
-            payment_screenshot_url=payment_screenshot_url,
+            payment_screenshot_filename=None if is_free_reg else payment_screenshot_filename,
+            payment_screenshot_url=None if is_free_reg else payment_screenshot_url,
             status="submitted",
             created_at=reg_utc_now,
             updated_at=reg_utc_now,
@@ -713,13 +981,13 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
         except Exception as email_err:
             logger.warning("Confirmation email failed for %s: %s", team_code, email_err)
 
-        # Sync Registrations & Shortlisted Teams to Google Sheets automatically
-        _sync_all_to_sheets(db)
+        # Sync single team row to Google Sheets automatically
+        _sync_registration_to_sheets(db, reg)
 
         return {
             "success": True,
             "team_code": team_code,
-            "payment_mode": settings.PAYMENT_MODE,
+            "payment_mode": "free" if is_free_reg else settings.PAYMENT_MODE,
             "redirect_url": f"/confirmation/{team_code}"
         }
 
@@ -795,7 +1063,7 @@ async def api_submit_registration(request: Request, db: Session = Depends(get_db
             }
         )
 
-    _sync_all_to_sheets(db)
+    _sync_registration_to_sheets(db, reg)
 
     return {
         "success": True,
@@ -1014,12 +1282,14 @@ async def admin_dashboard(
     # Calculate metrics
     total_teams = len(all_regs)
     paid_teams = sum(1 for r in all_regs if r.payment_status == "paid")
+    free_teams = sum(1 for r in all_regs if r.payment_status == "free" or (r.amount_paid or 0) == 0)
+    completed_teams = sum(1 for r in all_regs if r.payment_status in ("paid", "free"))
     finalist_teams = sum(1 for r in all_regs if r.status == "shortlisted_finalist")
     submitted_teams = sum(1 for r in all_regs if (r.status or "submitted") == "submitted")
     under_review_teams = sum(1 for r in all_regs if r.status == "under_review")
     pending_reviews_teams = submitted_teams + under_review_teams
-    total_participants = sum(r.member_count for r in all_regs if r.payment_status == "paid")
-    total_revenue_inr = sum(r.amount_paid for r in all_regs if r.payment_status == "paid")
+    total_participants = sum(r.member_count for r in all_regs if r.payment_status in ("paid", "free"))
+    total_revenue_inr = sum((r.amount_paid or 0) for r in all_regs if r.payment_status == "paid")
 
     # Registration date/time activity monitor stats (IST)
     today_registrations_count = 0
@@ -1064,6 +1334,8 @@ async def admin_dashboard(
         "registrations_dict": {r.id: r.to_dict() for r in registrations},
         "total_teams": total_teams,
         "paid_teams": paid_teams,
+        "free_teams": free_teams,
+        "completed_teams": completed_teams,
         "finalist_teams": finalist_teams,
         "total_finalists_quota": settings.TOTAL_FINALISTS,
         "total_participants": total_participants,
