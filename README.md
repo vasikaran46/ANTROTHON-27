@@ -3,7 +3,7 @@
 > Organized by **Patrician Institution Innovation Council (PIIC)**  
 > **Patrician College of Arts and Science**, Chennai  
 > Under the aegis of **Institution's Innovation Council (IIC - Ministry of Education Initiative)**  
-> Event Dates: **January 8–9, 2027** (24-Hour Inter-College Hackathon)
+> Event Dates: **January 27–28, 2027** (24-Hour Inter-College Hackathon)
 
 ---
 
@@ -42,7 +42,7 @@ Built with a sleek, cinematic **Terminator Cyberdyne HUD** theme:
 
 ### 3. Payment Integration (Razorpay & Seamless Simulator)
 - **Initial Registration Fee:** ₹300 per team.
-- **Finalist Participation Fee:** ₹350 per head (applicable solely to the 45 shortlisted finalist teams).
+- **Finalist Participation Fee:** ₹350 per head (applicable solely to the 30 shortlisted finalist teams).
 - **Dual-Mode Razorpay Engine:**
   - When `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are present in `.env`, the system launches the live Razorpay modal.
   - If keys are not yet configured in `.env`, the system activates a **High-Fidelity Sandbox Simulator** allowing end-to-end testing and database persistence without errors.
@@ -53,11 +53,11 @@ Built with a sleek, cinematic **Terminator Cyberdyne HUD** theme:
 - **Real-Time Key Metrics Dashboard:**
   - Total Registered Teams
   - Paid vs Pending Registrations
-  - **45 Finalists Quota Tracker** with animated progress meter
+  - **30 Finalists Quota Tracker** with animated progress meter
   - Total Confirmed Participants (Leader + Crew)
   - Total Initial Revenue Collected (₹)
 - **Full Team Dossier Inspection:** View team leader contact details, project synopsis, complete table of team members, and Razorpay transaction IDs.
-- **Protocol Status Selector:** Update team status directly between *Submitted*, *Under Review*, *Shortlisted Finalist (45 Quota)*, *Waitlist*, and *Rejected*.
+- **Protocol Status Selector:** Update team status directly between *Submitted*, *Under Review*, *Shortlisted Finalist (30 Quota)*, *Waitlist*, and *Rejected*.
 - **Spreadsheet Data Extraction:**
   - **Download Styled Excel Spreadsheet (.xlsx):** Auto-formatted using `openpyxl` with custom headers, status highlight badges, and separated columns for team members.
   - **Download CSV (.csv):** Compatible with Google Sheets and Excel.
@@ -152,10 +152,10 @@ MIN_TEAM_MEMBERS=3
 MAX_TEAM_MEMBERS=4
 
 REGISTRATION_OPEN_DATE=2026-10-30T00:00:00
-REGISTRATION_DEADLINE=2026-12-27T23:59:59
-FINALIST_ANNOUNCEMENT_DATE=2026-12-30T18:00:00
-HACKATHON_START_DATE=2027-01-08T09:00:00
-HACKATHON_END_DATE=2027-01-09T09:00:00
+REGISTRATION_DEADLINE=2027-01-17T23:59:59
+FINALIST_ANNOUNCEMENT_DATE=2027-01-20T18:00:00
+HACKATHON_START_DATE=2027-01-27T09:00:00
+HACKATHON_END_DATE=2027-01-28T09:00:00
 
 FORCE_UNLOCK_REGISTRATION=false
 ```

@@ -430,7 +430,7 @@
         <select id="dos-status-select" class="admin-select" style="min-width:200px;">
           <option value="submitted">Submitted</option>
           <option value="under_review">Under Review</option>
-          <option value="shortlisted_finalist">Shortlisted Finalist (Top 45)</option>
+          <option value="shortlisted_finalist">Shortlisted Finalist (Top {{ total_finalists_quota }})</option>
           <option value="waitlist">Waitlist</option>
           <option value="rejected">Rejected</option>
         </select>
@@ -611,7 +611,7 @@
             <select id="edit-status" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
               <option value="submitted">Submitted</option>
               <option value="under_review">Under Review</option>
-              <option value="shortlisted_finalist">Shortlisted Finalist (Top 45)</option>
+              <option value="shortlisted_finalist">Shortlisted Finalist (Top {{ total_finalists_quota }})</option>
               <option value="waitlist">Waitlist</option>
               <option value="rejected">Rejected</option>
             </select>

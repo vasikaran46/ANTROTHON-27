@@ -220,6 +220,7 @@ def normalize_status_from_sheet(raw_val: str) -> Optional[str]:
         "review": "under_review",
         "reviewing": "under_review",
         "shortlisted finalist": "shortlisted_finalist",
+        "shortlisted finalist top 30": "shortlisted_finalist",
         "shortlisted finalist top 45": "shortlisted_finalist",
         "shortlisted": "shortlisted_finalist",
         "shortlist": "shortlisted_finalist",

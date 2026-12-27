@@ -308,8 +308,8 @@ document.addEventListener('DOMContentLoaded', () => {
   updateTelemetryClock();
 
   // 6. COUNTDOWN ENGINE
-  // Target: December 27, 2026 23:59:59 IST (Registration Deadline)
-  let targetDateStr = (document.body.dataset.countdownTarget || '2026-12-27T23:59:59').trim();
+  // Target: January 17, 2027 23:59:59 IST (Registration Deadline)
+  let targetDateStr = (document.body.dataset.countdownTarget || '2027-01-17T23:59:59').trim();
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(targetDateStr)) {
     targetDateStr += '+05:30';
   }

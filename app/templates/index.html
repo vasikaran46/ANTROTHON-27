@@ -28,7 +28,7 @@
               24-HOUR NATIONAL LEVEL INTER-COLLEGE HACKATHON
             </span>
             <span class="term-badge term-badge-amber badge-desktop-only">
-              JANUARY 8–9, 2027
+              JANUARY 27–28, 2027
             </span>
           </div>
 
@@ -36,7 +36,7 @@
           <div class="hero-badge-row hero-badge-row-2">
             <div class="hero-badge-mobile-duo">
               <span class="term-badge term-badge-amber badge-mobile-only">
-                JANUARY 8–9, 2027
+                JANUARY 27–28, 2027
               </span>
               <span class="term-badge">
                 TEAM SIZE: {{ settings.MIN_TEAM_MEMBERS }}–{{ settings.MAX_TEAM_MEMBERS }} MEMBERS
@@ -88,7 +88,7 @@
           </a>
         </div>
 
-        <!-- COUNTDOWN TO REGISTRATION DEADLINE (27 DEC 2026) -->
+        <!-- COUNTDOWN TO REGISTRATION DEADLINE (17 JAN 2027) -->
         <div class="countdown-container">
           <div class="hud-corner hud-corner-tl"></div>
           <div class="hud-corner hud-corner-tr"></div>
@@ -97,9 +97,9 @@
           <div class="countdown-header">
             <div class="countdown-title">
               <span class="pulse-led"></span>
-              <span>COUNTDOWN TO REGISTRATION DEADLINE (27 DEC 2026)</span>
+              <span>COUNTDOWN TO REGISTRATION DEADLINE (17 JAN 2027)</span>
             </div>
-            <span class="term-badge term-badge-amber" id="cd-status-badge">CLOSES: 27 DEC 2026 // 23:59:59 IST</span>
+            <span class="term-badge term-badge-amber" id="cd-status-badge">CLOSES: 17 JAN 2027 // 23:59:59 IST</span>
           </div>
 
           <div class="countdown-digits">
@@ -138,7 +138,7 @@
             </div>
           </div>
           <div class="hud-data-tag hud-data-tag-2">
-            CYBERNETIC MATRIX: 45 FINALIST TEAMS
+            CYBERNETIC MATRIX: {{ settings.TOTAL_FINALISTS }} FINALIST TEAMS
           </div>
         </div>
       </div>
@@ -176,7 +176,7 @@
       <div class="stat-item">
         <div class="hud-corner hud-corner-tl"></div>
         <div class="hud-corner hud-corner-br"></div>
-        <div class="stat-val">45<span>TEAMS</span></div>
+        <div class="stat-val">{{ settings.TOTAL_FINALISTS }}<span>TEAMS</span></div>
         <div class="stat-desc">Shortlisted Finalists</div>
       </div>
       <div class="stat-item">
@@ -421,8 +421,8 @@
     </div>
 
     <div class="timeline-pipeline" id="timelinePipeline">
-      <!-- STAGE 1: Cutoff & Review Phase (Active until 27 Dec 2026 23:59:59 IST) -->
-      <div class="timeline-stage active" data-deadline="2026-12-27T23:59:59+05:30">
+      <!-- STAGE 1: Cutoff & Review Phase (Active until 17 Jan 2027 23:59:59 IST) -->
+      <div class="timeline-stage active" data-deadline="2027-01-17T23:59:59+05:30">
         <div class="timeline-node">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10"></circle>
@@ -430,7 +430,7 @@
           </svg>
         </div>
         <div class="timeline-info">
-          <div class="timeline-date-badge">27 DECEMBER 2026</div>
+          <div class="timeline-date-badge">17 JANUARY 2027</div>
           <h4 class="timeline-stage-title">Registration Deadline</h4>
           <p style="color:var(--term-steel); font-size:14px;">
             Final cutoff for team applications and idea synopsis submissions. No further initial registrations accepted after midnight.
@@ -438,32 +438,32 @@
         </div>
       </div>
 
-      <!-- STAGE 2: Finalist Results Announcement Phase (Active until 08 Jan 2027 08:59:59 IST) -->
-      <div class="timeline-stage" data-deadline="2027-01-08T08:59:59+05:30">
+      <!-- STAGE 2: Finalist Results Announcement Phase (Active until 27 Jan 2027 08:59:59 IST) -->
+      <div class="timeline-stage" data-deadline="2027-01-27T08:59:59+05:30">
         <div class="timeline-node">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
           </svg>
         </div>
         <div class="timeline-info">
-          <div class="timeline-date-badge">30 DECEMBER 2026</div>
+          <div class="timeline-date-badge">20 JANUARY 2027</div>
           <h4 class="timeline-stage-title">Finalist Results Announcement</h4>
           <p style="color:var(--term-steel); font-size:14px;">
-            Selection results declared by the jury. Top <strong>45 finalist teams</strong> are shortlisted to proceed 
+            Selection results declared by the jury. Top <strong>{{ settings.TOTAL_FINALISTS }} finalist teams</strong> are shortlisted to proceed 
             to the on-campus 24-hour hackathon.
           </p>
         </div>
       </div>
 
-      <!-- STAGE 3: Hackathon Event Phase (8–9 January 2027) -->
-      <div class="timeline-stage" data-deadline="2027-01-09T23:59:59+05:30">
+      <!-- STAGE 3: Hackathon Event Phase (27–28 January 2027) -->
+      <div class="timeline-stage" data-deadline="2027-01-28T23:59:59+05:30">
         <div class="timeline-node">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
           </svg>
         </div>
         <div class="timeline-info">
-          <div class="timeline-date-badge" style="color:var(--term-red);">8–9 JANUARY 2027</div>
+          <div class="timeline-date-badge" style="color:var(--term-red);">27–28 JANUARY 2027</div>
           <h4 class="timeline-stage-title">ANTROTHON'27 — The 24-Hour Hackathon</h4>
           <p style="color:var(--term-steel); font-size:14px;">
             24 hours of live non-stop prototyping, mentor clinics, midnight reviews, final pitches to industry jurors, 
@@ -523,7 +523,7 @@
           &#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }} <span class="tier-fee-unit">/ PER PARTICIPANT</span>
         </h3>
         <p style="color:var(--term-steel); font-size:15px; margin-bottom:20px;">
-          Applicable exclusively to the <strong>45 Shortlisted Finalist Teams</strong> announced on 30 December 2026.
+          Applicable exclusively to the <strong>{{ settings.TOTAL_FINALISTS }} Shortlisted Finalist Teams</strong> announced on 20 January 2027.
         </p>
         <ul style="list-style:none; font-size:14px; color:#cbd5e1; line-height:1.7;">
           <li>&#10003; 24-Hour Campus Hackathon Access &amp; Workspace</li>
@@ -545,10 +545,10 @@
           <strong style="color:#fff;">CRITICAL PROTOCOL NOTICE:</strong> 
           {% if settings.is_free_registration %}
           First-round registration and Idea PPT submission are completely <strong>FREE</strong> and qualify your team for jury review, though submission alone does not guarantee finalist selection. 
-          The organizing committee and academic jury select the top 45 finalist teams (<strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }}/participant</strong> applies only if shortlisted) based on innovation, feasibility, societal impact, and technical execution.
+          The organizing committee and academic jury select the top {{ settings.TOTAL_FINALISTS }} finalist teams (<strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }}/participant</strong> applies only if shortlisted) based on innovation, feasibility, societal impact, and technical execution.
           {% else %}
           Payment of the initial registration fee (&#8377;{{ settings.REGISTRATION_FEE_INR }}/team) qualifies your submission for jury review but does not guarantee finalist selection. 
-          The organizing committee and academic jury select the top 45 finalist teams based on innovation, feasibility, societal impact, and technical execution.
+          The organizing committee and academic jury select the top {{ settings.TOTAL_FINALISTS }} finalist teams based on innovation, feasibility, societal impact, and technical execution.
           {% endif %}
         </div>
       </div>
@@ -732,10 +732,10 @@
         <div class="faq-content">
           {% if settings.is_free_registration %}
           Stage 1 (Round 1 Online Submission): <strong>Completely FREE (&#8377;0)</strong> — submit your team details and Idea PPT at no initial cost.<br>
-          Stage 2 (Shortlisted Finalists): On 30 December 2026, 45 finalist teams are selected. Only those 45 teams pay the finalist participation fee of <strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }} per head</strong> to attend the on-site 24-hour hackathon.
+          Stage 2 (Shortlisted Finalists): On 20 January 2027, {{ settings.TOTAL_FINALISTS }} finalist teams are selected. Only those {{ settings.TOTAL_FINALISTS }} teams pay the finalist participation fee of <strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }} per head</strong> to attend the on-site 24-hour hackathon.
           {% else %}
           Stage 1: When your team applies, you pay an initial registration fee of <strong>&#8377;{{ settings.REGISTRATION_FEE_INR }} per team</strong> {% if settings.PAYMENT_MODE == 'bank_transfer' %}via Bank Account Transfer (NEFT / IMPS / UPI){% else %}via UPI QR code or online payment{% endif %}.<br>
-          Stage 2: On 30 December 2026, 45 finalist teams are selected. Only those 45 teams pay the finalist participation fee of <strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }} per head</strong> to attend the on-site 24-hour hackathon.
+          Stage 2: On 20 January 2027, {{ settings.TOTAL_FINALISTS }} finalist teams are selected. Only those {{ settings.TOTAL_FINALISTS }} teams pay the finalist participation fee of <strong>&#8377;{{ settings.FINALIST_FEE_PER_HEAD_INR }} per head</strong> to attend the on-site 24-hour hackathon.
           {% endif %}
         </div>
       </div>
@@ -752,7 +752,7 @@
 
       <div class="faq-item">
         <button type="button" class="faq-trigger">
-          <span>What happens during the 24 hours on January 8–9, 2027?</span>
+          <span>What happens during the 24 hours on January 27–28, 2027?</span>
           <span class="faq-icon">&#9660;</span>
         </button>
         <div class="faq-content">

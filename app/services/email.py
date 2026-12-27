@@ -128,8 +128,8 @@ def _build_html_body(
       <ol>
         <li>Please save your unique Registration ID carefully. You will need it for all future communication and event-related activities.</li>
         <li>The first-round registration is now complete.</li>
-        <li>Shortlisted teams will be announced on <strong>30 December 2026</strong>.</li>
-        <li>A total of 45 teams will be shortlisted for the final 24-hour hackathon.</li>
+        <li>Shortlisted teams will be announced on <strong>20 January 2027</strong>.</li>
+        <li>A total of {settings.TOTAL_FINALISTS} teams will be shortlisted for the final 24-hour hackathon.</li>
         <li>Shortlisted teams will receive further instructions regarding finalist confirmation and participation fees.</li>
       </ol>
     </div>
@@ -137,7 +137,7 @@ def _build_html_body(
     <div class="event-box">
       <strong>Event Details</strong>
       <ul>
-        <li><strong>Event Dates:</strong> 8–9 January 2027</li>
+        <li><strong>Event Dates:</strong> 27–28 January 2027</li>
         <li><strong>Registration Fee:</strong> {reg_fee_text}</li>
         <li><strong>Finalist Participation Fee:</strong> ₹{settings.FINALIST_FEE_PER_HEAD_INR} per participant (applicable only to shortlisted teams)</li>
         <li><strong>Tagline:</strong> Think Human. Innovate for Society.</li>
@@ -206,13 +206,13 @@ IMPORTANT INFORMATION
 ---------------------
 1. Please save your unique Registration ID carefully. You will need it for all future communication and event-related activities.
 2. The first-round registration is now complete.
-3. Shortlisted teams will be announced on 30 December 2026.
-4. A total of 45 teams will be shortlisted for the final 24-hour hackathon.
+3. Shortlisted teams will be announced on 20 January 2027.
+4. A total of {settings.TOTAL_FINALISTS} teams will be shortlisted for the final 24-hour hackathon.
 5. Shortlisted teams will receive further instructions regarding finalist confirmation and participation fees.
 
 EVENT DETAILS
 -------------
-- Event Dates: 8–9 January 2027
+- Event Dates: 27–28 January 2027
 - Registration Fee: {reg_fee_plain}
 - Finalist Participation Fee: Rs.{settings.FINALIST_FEE_PER_HEAD_INR} per participant (applicable only to shortlisted teams)
 - Tagline: Think Human. Innovate for Society.
