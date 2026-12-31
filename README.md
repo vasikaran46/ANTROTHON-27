@@ -152,7 +152,7 @@ MIN_TEAM_MEMBERS=3
 MAX_TEAM_MEMBERS=4
 
 FRONTEND_URL=https://antrothon.pages.dev
-BACKEND_URL=https://antrothon-backend.onrender.com
+BACKEND_URL=https://antrothon.onrender.com
 
 REGISTRATION_OPEN_DATE=2026-10-30T00:00:00
 REGISTRATION_DEADLINE=2027-01-17T23:59:59
@@ -213,7 +213,7 @@ Access the application in your browser:
 
 The project is split cleanly so static assets live on Cloudflare's CDN (`frontend/` built via `scripts/build_frontend.py` into `dist/`) while the Python FastAPI API runs continuously on Render (`render.yaml`):
 
-### 1. Deploy Backend on Render (`antrothon-backend`)
+### 1. Deploy Backend on Render (`antrothon`)
 - **Build Command:** `pip install -r requirements.txt`
 - **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 - **Health Check Path:** `/api/health`
@@ -223,7 +223,7 @@ The project is split cleanly so static assets live on Cloudflare's CDN (`fronten
 - **Framework preset:** `None`
 - **Build command:** `python3 scripts/build_frontend.py`
 - **Build output directory:** `dist`
-- **Environment Variable:** `BACKEND_URL=https://<your-render-service>.onrender.com` (injected automatically into `dist/static/js/runtime-config.js`)
+- **Environment Variable:** `BACKEND_URL=https://antrothon.onrender.com` (injected automatically into `dist/static/js/runtime-config.js`)
 
 ---
 

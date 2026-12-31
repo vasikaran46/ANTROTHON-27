@@ -33,10 +33,12 @@ def main() -> None:
                 shutil.rmtree(dst)
             shutil.copytree(src, dst)
 
+    default_cf_backend = "https://antrothon.onrender.com" if os.getenv("CF_PAGES") else ""
     api_base_url = (
         os.getenv("BACKEND_URL", "").strip()
         or os.getenv("API_BASE_URL", "").strip()
         or os.getenv("VITE_API_BASE_URL", "").strip()
+        or default_cf_backend
     ).rstrip("/")
 
     runtime_cfg_path = dist_dir / "static" / "js" / "runtime-config.js"

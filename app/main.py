@@ -235,10 +235,39 @@ def get_base_context(request: Request) -> dict:
         "razorpay_key_id": settings.RAZORPAY_KEY_ID or "rzp_test_simulated"
     }
 
+def _api_only_page_response(request: Request, target_path: Optional[str] = None) -> Response:
+    """Returns API info on / or redirects/blocks HTML routes when Render runs backend-only."""
+    if target_path is not None and settings.FRONTEND_URL:
+        qs = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"{settings.public_frontend_url}{target_path}{qs}", status_code=status.HTTP_302_FOUND)
+    if target_path is not None:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "success": False,
+                "detail": "Frontend pages are hosted separately on Cloudflare Pages. Set FRONTEND_URL on Render to redirect browser routes.",
+                "backend_health": "/api/health",
+            },
+        )
+    return JSONResponse(
+        content={
+            "status": "online",
+            "service": "ANTROTHON'27 Backend API",
+            "frontend_url": settings.public_frontend_url,
+            "endpoints": {
+                "health": "/api/health",
+                "config": "/api/config",
+            },
+        }
+    )
+
+
 # ----------------- PUBLIC ROUTES ----------------- #
 
 @app.get("/", response_class=HTMLResponse)
 async def home_page(request: Request, db: Session = Depends(get_db)):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request)
     context = get_base_context(request)
     total_reg = db.query(Registration).filter(Registration.payment_status.in_(("paid", "free"))).count()
     context["total_registered_teams"] = total_reg
@@ -261,12 +290,16 @@ async def download_idea_template():
 
 @app.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/register")
     context = get_base_context(request)
     context["allow_registration"] = True
     return templates.TemplateResponse(request=request, name="register.html", context=context)
 
 @app.get("/confirmation/{team_code}", response_class=HTMLResponse)
 async def confirmation_page(request: Request, team_code: str, db: Session = Depends(get_db)):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, f"/confirmation?code={team_code}")
     context = get_base_context(request)
     reg = db.query(Registration).filter(Registration.team_code == team_code).first()
     if not reg:
@@ -276,36 +309,50 @@ async def confirmation_page(request: Request, team_code: str, db: Session = Depe
     return templates.TemplateResponse(request=request, name="confirmation.html", context=context)
 
 @app.get("/invoice/{team_code}")
-async def invoice_page(team_code: str):
+async def invoice_page(request: Request, team_code: str):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, f"/confirmation?code={team_code}")
     return RedirectResponse(f"/confirmation/{team_code}", status_code=status.HTTP_302_FOUND)
 
 # ----------------- CONVENIENCE NAV ROUTES ----------------- #
 
 @app.get("/tracks")
-async def nav_tracks():
+async def nav_tracks(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/#tracks")
     return RedirectResponse("/#tracks", status_code=status.HTTP_302_FOUND)
 
 @app.get("/schedule")
 @app.get("/timeline")
-async def nav_schedule():
+async def nav_schedule(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/#timeline")
     return RedirectResponse("/#timeline", status_code=status.HTTP_302_FOUND)
 
 @app.get("/about")
-async def nav_about():
+async def nav_about(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/#about")
     return RedirectResponse("/#about", status_code=status.HTTP_302_FOUND)
 
 @app.get("/fees")
 @app.get("/rules")
-async def nav_fees():
+async def nav_fees(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/#fees")
     return RedirectResponse("/#fees", status_code=status.HTTP_302_FOUND)
 
 @app.get("/team")
 @app.get("/contact")
-async def nav_team():
+async def nav_team(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/#team")
     return RedirectResponse("/#team", status_code=status.HTTP_302_FOUND)
 
 @app.get("/faq")
-async def nav_faq():
+async def nav_faq(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/#faq")
     return RedirectResponse("/#faq", status_code=status.HTTP_302_FOUND)
 
 # ----------------- FILE UPLOAD & SIGNED TOKEN HELPERS ----------------- #
@@ -1336,6 +1383,8 @@ async def api_admin_logout(request: Request):
 
 @app.get("/admin/login", response_class=HTMLResponse)
 async def admin_login_page(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/admin/login")
     if get_current_admin(request):
         return RedirectResponse("/admin", status_code=status.HTTP_302_FOUND)
     context = get_base_context(request)
@@ -1348,6 +1397,8 @@ async def admin_login_submit(
     username: str = Form(...),
     password: str = Form(...)
 ):
+    if not settings.SERVE_FRONTEND:
+        return JSONResponse(status_code=404, content={"success": False, "detail": "Use /api/admin/login on backend API."})
     valid_user = secrets.compare_digest(username.encode("utf-8"), settings.ADMIN_USERNAME.encode("utf-8"))
     valid_pass = secrets.compare_digest(password.encode("utf-8"), settings.ADMIN_PASSWORD.encode("utf-8"))
     if valid_user and valid_pass:
@@ -1360,6 +1411,8 @@ async def admin_login_submit(
 
 @app.get("/admin/logout")
 async def admin_logout(request: Request):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/admin/login")
     request.session.clear()
     response = RedirectResponse("/admin/login", status_code=status.HTTP_302_FOUND)
     response.delete_cookie("session")
@@ -1609,6 +1662,8 @@ async def admin_dashboard(
     sort_order: Optional[str] = Query("newest"),
     db: Session = Depends(get_db)
 ):
+    if not settings.SERVE_FRONTEND:
+        return _api_only_page_response(request, "/admin")
     if not get_current_admin(request):
         return RedirectResponse("/admin/login", status_code=status.HTTP_302_FOUND)
 

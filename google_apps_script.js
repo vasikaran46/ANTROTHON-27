@@ -18,7 +18,7 @@
 var DEFAULT_SHEET_ID = "1NwrV7-gNTupaM60GNs8wuI7CYPk2yin_6iRHdHz_fHw";
 var DEFAULT_TAB_NAME = "Registrations";
 var DEFAULT_SHORTLISTED_TAB_NAME = "Shortlisted Teams";
-var DEFAULT_BACKEND_WEBHOOK_URL = "https://antrothon-backend.onrender.com/api/sheets/webhook";
+var DEFAULT_BACKEND_WEBHOOK_URL = "https://antrothon.onrender.com/api/sheets/webhook";
 
 var VALID_TRACK_OPTIONS = [
   "Track 1: Human Safety, Rights & Empowerment",

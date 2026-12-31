@@ -73,6 +73,12 @@ def _safe_env_int(name: str, default: int) -> int:
 
 class Settings:
     APP_ENV: str = os.getenv("APP_ENV", "development")
+    _serve_fe_raw: str = os.getenv("SERVE_FRONTEND", "").strip().lower()
+    SERVE_FRONTEND: bool = (
+        _serve_fe_raw in ("true", "1", "yes")
+        if _serve_fe_raw
+        else (APP_ENV.lower() != "production" and not os.getenv("RENDER"))
+    )
     SECRET_KEY: str = os.getenv("SECRET_KEY", "cyberdyne_t800_antrothon_secret_key_2027")
     HOST: str = os.getenv("HOST", "127.0.0.1")
     PORT: int = _safe_env_int("PORT", 8000)
