@@ -18,7 +18,7 @@
 var DEFAULT_SHEET_ID = "1NwrV7-gNTupaM60GNs8wuI7CYPk2yin_6iRHdHz_fHw";
 var DEFAULT_TAB_NAME = "Registrations";
 var DEFAULT_SHORTLISTED_TAB_NAME = "Shortlisted Teams";
-var DEFAULT_BACKEND_WEBHOOK_URL = "https://antrothon.vercel.app/api/sheets/webhook";
+var DEFAULT_BACKEND_WEBHOOK_URL = "https://antrothon-backend.onrender.com/api/sheets/webhook";
 
 var VALID_TRACK_OPTIONS = [
   "Track 1: Human Safety, Rights & Empowerment",
@@ -226,7 +226,7 @@ function ensureSheetHeadersAndCleanup(sheet, headers) {
     if (maxCols > targetCols && maxCols - targetCols <= 60) {
       try {
         sheet.deleteColumns(targetCols + 1, maxCols - targetCols);
-      } catch (colErr) {}
+      } catch (colErr) { }
     }
 
     var headerRange = sheet.getRange(1, 1, 1, targetCols);
@@ -259,7 +259,7 @@ function applyTabValidations(sheet, headersLength, rowCount) {
       .setAllowInvalid(true)
       .build();
     sheet.getRange(2, 9, totalRowsToValidate, 1).setDataValidation(statusRule);
-  } catch (valErr) {}
+  } catch (valErr) { }
 
   if (rowCount > 0 && headersLength >= 14) {
     var dataRange = sheet.getRange(2, 1, rowCount, headersLength);
@@ -272,7 +272,7 @@ function applyTabValidations(sheet, headersLength, rowCount) {
 }
 
 function sanitizeRow(row) {
-  return (row || []).map(function(val) {
+  return (row || []).map(function (val) {
     if (val === null || val === undefined) return "";
     if (typeof val === "number" || typeof val === "boolean") return val;
     var s = String(val);
@@ -297,7 +297,7 @@ function writeFullTabData(ss, tabName, headers, rows, reuseEmptyDefault) {
     sheet.getRange(2, 1, prevLastRow - 1, prevLastCol).clearContent();
   }
 
-  var sanitizedRows = (rows || []).map(function(r, idx) {
+  var sanitizedRows = (rows || []).map(function (r, idx) {
     var clean = sanitizeRow(r);
     clean[0] = idx + 1; // Always enforce sequential S.No
     return clean;
@@ -529,7 +529,7 @@ function onSheetEditTrigger(e) {
       var parsed = null;
       try {
         parsed = JSON.parse(bodyText);
-      } catch (jsonErr) {}
+      } catch (jsonErr) { }
 
       if (statusCode === 200 && parsed && parsed.success) {
         if (parsed.headers && parsed.registrationsRows && parsed.shortlistedRows) {

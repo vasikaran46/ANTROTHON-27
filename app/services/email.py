@@ -14,8 +14,8 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Base URL for static assets (logos hosted on Vercel)
-SITE_URL = "https://antrothon.vercel.app"
+# Fallback URL for static assets when FRONTEND_URL/SITE_URL env var is unset
+SITE_URL = "https://antrothon.pages.dev"
 
 
 def _build_html_body(
@@ -39,6 +39,7 @@ def _build_html_body(
     )
     safe_wa_url = html.escape(wa_url or "", quote=True)
     safe_instagram_url = html.escape(settings.INSTAGRAM_URL or "", quote=True)
+    asset_base_url = html.escape(settings.public_frontend_url or SITE_URL, quote=True)
     reg_fee_text = "FREE (Round 1 Submission)" if settings.is_free_registration else f"&#8377;{settings.REGISTRATION_FEE_INR} per team"
     return f"""\
 <!DOCTYPE html>
@@ -86,7 +87,7 @@ def _build_html_body(
     <table>
       <tr>
         <td class="logo" style="text-align: left;">
-          <img src="{SITE_URL}/static/img/patrician_logo.png" alt="Patrician College Logo" style="width: 64px; height: auto;">
+          <img src="{asset_base_url}/static/img/patrician_logo.png" alt="Patrician College Logo" style="width: 64px; height: auto;">
         </td>
         <td class="college-text">
           <h2>PATRICIAN</h2>
@@ -95,7 +96,7 @@ def _build_html_body(
           <p class="affiliation">Affiliated to the University of Madras | Accredited 'A+' Grade By NAAC</p>
         </td>
         <td class="logo" style="text-align: right;">
-          <img src="{SITE_URL}/static/img/iic_logo.png" alt="IIC Logo" style="width: 64px; height: auto;">
+          <img src="{asset_base_url}/static/img/iic_logo.png" alt="IIC Logo" style="width: 64px; height: auto;">
         </td>
       </tr>
     </table>

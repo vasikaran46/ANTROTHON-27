@@ -24,6 +24,7 @@ app/uploads/*
 app/static/uploads/ppt/*
 !app/static/uploads/ppt/.gitkeep
 service_account.json
+dist/
 
 # Logs
 *.log

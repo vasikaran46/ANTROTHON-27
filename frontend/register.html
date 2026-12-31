@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register Team — ANTROTHON'27</title>
+  <meta name="description" content="Register your team for ANTROTHON'27 — 24-Hour National Level Inter-College Hackathon organized by Patrician Institution Innovation Council (PIIC).">
+  <meta name="theme-color" content="#ffd000">
+
+  <link rel="icon" type="image/png" href="/static/img/logo.png?v=5">
+  <link rel="apple-touch-icon" href="/static/img/logo.png?v=5">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/static/css/terminator.css?v=25">
+  <link rel="stylesheet" href="/static/css/components.css?v=29">
+  <link rel="stylesheet" href="/static/css/register.css?v=26">
+</head>
+<body data-countdown-target="2027-01-17T23:59:59">
+
+  <div class="crt-overlay"></div>
+  <div class="cyber-grid"></div>
+  <div class="red-vignette"></div>
+
+  <!-- Top HUD Telemetry Status Bar -->
+  <header class="hud-bar" id="hud-top-bar">
+    <div class="hud-telemetry-item">
+      <span class="pulse-led"></span>
+      <span class="mono-tag">
+        <span class="hud-status-full">SYS.STATUS: ARMED // DEFENSE GRID ACTIVE</span>
+        <span class="hud-status-short">SYS.STATUS: ARMED</span>
+      </span>
+    </div>
+    <div class="hud-telemetry-item">
+      <span class="mono-tag" id="hud-live-clock">T-SYS: --:--:-- IST</span>
+      <span class="mono-tag" id="hud-live-location" style="color:var(--term-yellow, #ffd000);">[LOC: 13.0067° N, 80.2570° E]</span>
+    </div>
+    <div class="hud-telemetry-item">
+      <button type="button" class="btn-sound-toggle" id="term-sound-toggle" title="Toggle Background Music & Tactical Audio (Mute / Unmute)">
+        <svg class="audio-icon audio-icon-unmuted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg class="audio-icon audio-icon-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <span class="sound-state-text">HUD AUDIO: OFF</span>
+      </button>
+    </div>
+  </header>
+  <script>
+    (function(){
+      var h = document.getElementById('hud-top-bar');
+      if (h) {
+        document.documentElement.style.setProperty('--hud-height', h.offsetHeight + 'px');
+      }
+    })();
+  </script>
+
+  <div class="content-wrapper">
+    <!-- Main Navigation Bar -->
+    <nav class="term-navbar">
+      <a href="/" class="term-logo-wrapper">
+        <div class="nav-inst-group" style="display:inline-flex; align-items:center; gap:8px;">
+          <img src="/static/img/patrician_logo.png" alt="Patrician College" style="width:30px; height:30px; object-fit:contain; filter:drop-shadow(0 0 6px rgba(255,208,0,0.4)); flex-shrink:0;">
+          <div style="background:#ffffff; border-radius:3px; padding:2px 5px; display:inline-flex; align-items:center; flex-shrink:0;">
+            <img src="/static/img/iic_logo.png" alt="IIC Logo" style="height:18px; width:auto; display:block;">
+          </div>
+        </div>
+        <div class="term-emblem">
+          <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Emblem">
+        </div>
+        <div>
+          <div class="term-brand-name">ANTROTHON<span>'27</span></div>
+          <div class="term-brand-sub">PATRICIAN COLLEGE OF ARTS AND SCIENCE</div>
+        </div>
+      </a>
+
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Toggle navigation">
+        <svg class="icon-hamburger" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+        <svg class="icon-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <ul class="term-nav-links" id="term-nav-links">
+        <li><a href="/#about" class="term-nav-link">About</a></li>
+        <li><a href="/#tracks" class="term-nav-link">Tracks</a></li>
+        <li><a href="/#timeline" class="term-nav-link">Timeline</a></li>
+        <li><a href="/#fees" class="term-nav-link">Fees &amp; Rules</a></li>
+        <li><a href="/#team" class="term-nav-link">Organizing Team</a></li>
+        <li><a href="/#faq" class="term-nav-link">FAQ</a></li>
+        <li><a href="/download/idea-template" class="term-nav-link" download style="color:var(--term-cyan); font-weight:600;">PPT Template</a></li>
+        <li>
+          <a href="/register" class="btn-terminator" style="padding: 8px 18px; font-size: 11px;">
+            <span>REGISTER TEAM</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+
+    <!-- Main Dynamic Content -->
+    <main>
+      <section class="section" style="padding-top:50px;">
+        <div class="container">
+
+          <!-- ================= LIVE REGISTRATION WIZARD ================= -->
+          <div style="max-width:880px; margin:0 auto; width:100%; box-sizing:border-box;">
+            <div class="section-header" style="margin-bottom:32px;">
+              <div style="display:flex; justify-content:center; align-items:center; gap:16px; margin:0 auto 16px; flex-wrap:wrap;">
+                <img src="/static/img/patrician_logo.png" alt="Patrician College of Arts and Science" style="width:58px; height:58px; object-fit:contain; filter:drop-shadow(0 0 10px rgba(255,208,0,0.4)); flex-shrink:0;" title="Patrician College of Arts and Science">
+                <div style="background:#ffffff; padding:4px 8px; border-radius:4px; display:inline-flex; align-items:center; box-shadow:0 0 10px rgba(255,255,255,0.25); flex-shrink:0;" title="Institution's Innovation Council (Ministry of Education Initiative)">
+                  <img src="/static/img/iic_logo.png" alt="Institution's Innovation Council" style="height:32px; width:auto; display:block;">
+                </div>
+                <div style="width:76px; height:76px; flex-shrink:0;">
+                  <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Logo" style="width:100%; height:100%; object-fit:contain; display:block; filter:drop-shadow(0 0 16px rgba(255,208,0,0.5));">
+                </div>
+              </div>
+              <span class="section-eyebrow">// INITIALIZATION PROTOCOL</span>
+              <h1 class="section-title">Team Registration</h1>
+              <p class="section-desc">
+                Assemble your crew and authorize your application for ANTROTHON’27.
+              </p>
+            </div>
+
+            <!-- WIZARD PROGRESS BAR (3-STEP TACTICAL FLOW) -->
+            <div class="wizard-progress">
+              <div class="wizard-progress-track">
+                <div class="wizard-progress-bar" id="wizard-progress-bar"></div>
+              </div>
+              <div class="step-node active" id="step-node-1" onclick="goToStep(1)">
+                <div class="step-circle">01</div>
+                <div class="step-label">Team &amp; Crew</div>
+              </div>
+              <div class="step-node" id="step-node-2" onclick="goToStep(2)">
+                <div class="step-circle">02</div>
+                <div class="step-label">Idea Dossier &amp; PPT</div>
+              </div>
+              <div class="step-node" id="step-node-3" onclick="goToStep(3)">
+                <div class="step-circle">03</div>
+                <div class="step-label">Review &amp; Submit</div>
+              </div>
+            </div>
+
+            <!-- MAIN FORM HUD BOX -->
+            <div class="hud-panel">
+              <div class="hud-corner hud-corner-tl"></div>
+              <div class="hud-corner hud-corner-tr"></div>
+              <div class="hud-corner hud-corner-bl"></div>
+              <div class="hud-corner hud-corner-br"></div>
+
+              <form id="registration-wizard-form" onsubmit="return false;" enctype="multipart/form-data">
+                <!-- ================= STEP 1: TEAM & CREW SPECIFICATION ================= -->
+                <div class="form-step active" id="form-step-1">
+                  <div class="form-section-title">
+                    <span>01 // TEAM SPECIFICATION &amp; OPERATIONAL TRACK</span>
+                  </div>
+
+                  <!-- Team Level Details -->
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <div class="team-field-header">
+                        <label class="form-label team-name-label" for="team_name">Team Name <span class="required">*</span></label>
+                        <span id="team-name-badge" class="team-name-status-badge"></span>
+                      </div>
+                      <div style="position:relative; width:100%; box-sizing:border-box;">
+                        <input type="text" id="team_name" class="form-control" placeholder="" required maxlength="100" autocomplete="off" style="padding-right:38px; width:100%; box-sizing:border-box;">
+                        <div id="team-name-icon" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:15px; display:none; pointer-events:none;"></div>
+                      </div>
+                      <div id="team-name-feedback" style="font-size:12px; font-family:var(--font-tactical); line-height:1.4; display:none;"></div>
+                      <span class="form-hint" id="team-name-default-hint">Unique identifier across all registrations.</span>
+                    </div>
+
+                    <div class="form-group">
+                      <div class="team-field-header">
+                        <label class="form-label" for="college_name">College / Institution Name <span class="required">*</span></label>
+                      </div>
+                      <input type="text" id="college_name" class="form-control" placeholder="" required maxlength="200">
+                      <span class="form-hint">Affiliated institution of the team.</span>
+                    </div>
+
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                      <label class="form-label" for="track">Hackathon Track <span class="required">*</span></label>
+                      <select id="track" class="form-control" required>
+                        <option value="">-- SELECT OPERATIONAL TRACK --</option>
+                        <option value="Track 1: Human Safety, Rights & Empowerment">Track 1: Human Safety, Rights &amp; Empowerment</option>
+                        <option value="Track 2: Health, Education & Digital Innovation">Track 2: Health, Education &amp; Digital Innovation</option>
+                        <option value="Track 3: Sustainability & Smart Communities">Track 3: Sustainability &amp; Smart Communities</option>
+                      </select>
+                      <span class="form-hint">Choose the domain best matching your idea proposal.</span>
+                    </div>
+                  </div>
+
+                  <!-- Team Leader Header with CRITICAL INTIMATION BANNER -->
+                  <div class="form-section-title" style="margin-top:32px;">
+                    <span>TEAM LEADER // PRIMARY UNIT COMMANDER</span>
+                  </div>
+
+                  <div class="hud-panel" style="background:rgba(255,208,0,0.08); border-color:var(--term-red); padding:14px 18px; margin-bottom:20px; border-radius:4px; width:100%; box-sizing:border-box;">
+                    <div style="display:flex; align-items:center; gap:10px; color:var(--term-red); font-family:var(--font-tactical); font-size:12px; font-weight:700; margin-bottom:6px; flex-wrap:nowrap;">
+                      <span class="pulse-led" style="flex-shrink:0;"></span> // IMPORTANT TRANSMISSION NOTICE
+                    </div>
+                    <p style="font-size:13px; color:#e2e8f0; margin:0; line-height:1.6; word-break:break-word;">
+                      <strong>Every official instruction, team verification code, track orientation guidelines, and finalist announcement</strong> will be communicated directly to the <strong>Team Leader's Mobile Number and Email ID</strong>. Please ensure these credentials are valid and monitored.
+                    </p>
+                  </div>
+
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label class="form-label" for="leader_name">Team Leader Name <span class="required">*</span></label>
+                      <input type="text" id="leader_name" class="form-control" placeholder="Full Name" required>
+                      <span class="form-hint">Primary commander of the team.</span>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="leader_phone">Team Leader Mobile Number <span class="required">*</span></label>
+                      <input type="tel" id="leader_phone" class="form-control" placeholder="10-digit primary mobile" required>
+                      <span class="form-hint">WhatsApp / SMS notifications sent here.</span>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="leader_email">Team Leader Email ID <span class="required">*</span></label>
+                      <input type="email" id="leader_email" class="form-control" placeholder="Email Address" required>
+                      <span class="form-hint">Confirmation tickets &amp; official updates sent here.</span>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="leader_gender">Gender <span class="required">*</span></label>
+                      <select id="leader_gender" class="form-control" required>
+                        <option value="">-- Select Gender --</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                      </select>
+                      <span class="form-hint">Gender identity of the team leader.</span>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="leader_degree">Degree <span class="required">*</span></label>
+                      <select id="leader_degree" class="form-control" required>
+                        <option value="">-- Select Degree --</option>
+                        <option value="B.E / B.Tech">B.E / B.Tech</option>
+                        <option value="B.Sc">B.Sc</option>
+                        <option value="BCA">BCA</option>
+                        <option value="B.Com">B.Com</option>
+                        <option value="BBA">BBA</option>
+                        <option value="B.A">B.A</option>
+                        <option value="M.E / M.Tech">M.E / M.Tech</option>
+                        <option value="MCA">MCA</option>
+                        <option value="M.Sc">M.Sc</option>
+                        <option value="MBA">MBA</option>
+                        <option value="Other">Other</option>
+                      </select>
+                      <span class="form-hint">Degree program currently enrolled in.</span>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="leader_year">Year of Study <span class="required">*</span></label>
+                      <select id="leader_year" class="form-control" required>
+                        <option value="">-- Select Year of Study --</option>
+                        <option value="1st Year">1st Year</option>
+                        <option value="2nd Year">2nd Year</option>
+                        <option value="3rd Year">3rd Year</option>
+                        <option value="4th Year">4th Year</option>
+                      </select>
+                      <span class="form-hint">Current academic year of study.</span>
+                    </div>
+
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                      <label class="form-label" for="leader_department">Department / Branch <span class="required">*</span></label>
+                      <input type="text" id="leader_department" class="form-control" placeholder="e.g. Computer Science" required>
+                      <span class="form-hint">Academic department &amp; branch of study.</span>
+                    </div>
+                  </div>
+
+                  <!-- Team Members (Crew) -->
+                  <div class="form-section-title" style="margin-top:36px;">
+                    <span id="crew-manifest-title">CREW MEMBERS // UNIT MANIFEST (MIN 3, MAX 4 TOTAL)</span>
+                    <span class="term-badge" id="total-crew-count">3 / 4 UNITS</span>
+                  </div>
+
+                  <p style="color:var(--term-steel); font-size:14px; margin-bottom:20px;">
+                    ANTROTHON’27 mandates teams of <strong>3 to 4 members</strong>. 
+                    The Leader is Member #1. Members #2 and #3 are mandatory. 
+                    Click <strong>"+ Add Team Member"</strong> to register additional crew members (up to 4 members total).
+                  </p>
+
+                  <div id="members-container" style="width:100%; box-sizing:border-box;">
+                    <!-- Dynamically populated via register.js -->
+                  </div>
+
+                  <div class="member-controls">
+                    <div>
+                      <span style="font-size:13px; color:var(--term-steel);">
+                        Current Team Size: Leader + <span id="members-dynamic-count">2</span> members = <span id="total-units-badge" style="color:var(--term-red); font-weight:bold;">3 Units</span>
+                      </span>
+                    </div>
+                    <button type="button" class="btn-cyber-outline" id="btn-add-member" style="font-size:12px; padding:8px 16px;">
+                      + ADD TEAM MEMBER (UP TO 4)
+                    </button>
+                  </div>
+
+                  <div class="wizard-nav-actions">
+                    <div></div>
+                    <button type="button" class="btn-terminator" onclick="goToStep(2)">
+                      <span>NEXT: IDEA DOSSIER &amp; PPT PROTOCOL &#9658;</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- ================= STEP 2: IDEA SUBMISSION DOSSIER ================= -->
+                <div class="form-step" id="form-step-2">
+                  <div class="form-section-title">
+                    <span>02 // IDEA SUBMISSION DOSSIER</span>
+                  </div>
+
+                  <!-- PPT Template Download Callout -->
+                  <div class="hud-panel" style="background:rgba(0,210,255,0.06); border-color:rgba(0,210,255,0.3); padding:16px 20px; margin-bottom:24px; border-radius:4px; width:100%; box-sizing:border-box;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+                      <div style="max-width:100%;">
+                        <span style="font-family:var(--font-tactical); color:var(--term-cyan); font-size:12px; display:block; margin-bottom:4px;">
+                          // OFFICIAL IDEA PRESENTATION TEMPLATE
+                        </span>
+                        <span style="color:#fff; font-size:14px; font-weight:600; line-height:1.5; display:block;">
+                          Download the standardized ANTROTHON'27 Presentation Template to build your proposal before uploading.
+                        </span>
+                      </div>
+                      <a href="/download/idea-template" class="btn-cyber-outline" style="border-color:var(--term-cyan); color:var(--term-cyan); padding:8px 18px; font-size:12px; max-width:100%; box-sizing:border-box; text-align:center;" download>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="7 10 12 15 17 10"></polyline>
+                          <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        DOWNLOAD PPT TEMPLATE (.PPTX)
+                      </a>
+                    </div>
+                  </div>
+
+                  <!-- Idea Title -->
+                  <div class="form-group" style="margin-bottom:22px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                      <label class="form-label" for="idea_title" style="margin:0;">Idea Title <span class="required">*</span></label>
+                      <span class="char-counter" id="char-count-title">0 / 100 characters</span>
+                    </div>
+                    <input type="text" id="idea_title" class="form-control" placeholder="e.g. AI-Driven Emergency Transit Safety Sentinel for Women" maxlength="100" required>
+                    <span class="form-hint">Maximum 100 characters. Give your innovation a descriptive, high-impact title.</span>
+                  </div>
+
+                  <!-- Abstract / Summary -->
+                  <div class="form-group" style="margin-bottom:22px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                      <label class="form-label" for="idea_summary" style="margin:0;">Abstract / Summary <span class="required">*</span></label>
+                      <span class="char-counter" id="char-count-summary">0 / 10,000 characters</span>
+                    </div>
+                    <textarea id="idea_summary" class="form-control" rows="5" placeholder="Provide an executive summary of your idea: the specific societal need addressed in your chosen track, target beneficiaries, core methodology, and expected positive societal impact..." maxlength="10000" required></textarea>
+                    <span class="form-hint">Maximum 10,000 characters. A concise overview for the jury evaluation panel.</span>
+                  </div>
+
+                  <!-- Idea Description -->
+                  <div class="form-group" style="margin-bottom:22px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                      <label class="form-label" for="idea_description" style="margin:0;">Idea Description <span class="required">*</span></label>
+                      <span class="char-counter" id="char-count-desc">0 / 50,000 characters</span>
+                    </div>
+                    <textarea id="idea_description" class="form-control" rows="9" placeholder="Elaborate extensively on your proposed solution:
+1. System Architecture &amp; Workflow
+2. Technology Stack (Languages, Frameworks, Hardware, AI Models)
+3. Feasibility &amp; Viability
+4. Novelty / Uniqueness compared to existing solutions
+5. Scope of prototype to be built during the 24-Hour Hackathon on Jan 27–28, 2027..." maxlength="50000" required></textarea>
+                    <span class="form-hint">Maximum 50,000 characters. Provide exhaustive technical, architectural, and operational depth.</span>
+                  </div>
+
+                  <!-- Idea Presentation PPT Upload -->
+                  <div class="form-group" style="margin-bottom:24px;">
+                    <label class="form-label">Idea Presentation Dossier (PPT / PPTX / PDF) <span class="required">*</span></label>
+                    <div style="font-size:12px; color:var(--term-steel); margin-bottom:12px;">
+                      Upload your presentation file directly (automatically saved to Google Drive). Every team must attach their presentation file to proceed.
+                    </div>
+                    
+                    <div class="file-upload-box" id="file-drop-zone">
+                      <input type="file" id="idea_ppt" accept=".ppt,.pptx,.pdf" style="display:none;">
+                      <div style="color:var(--term-red); margin-bottom:10px;">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                          <polyline points="14 2 14 8 20 8"></polyline>
+                          <line x1="12" y1="18" x2="12" y2="12"></line>
+                          <polyline points="9 15 12 12 15 15"></polyline>
+                        </svg>
+                      </div>
+                      <div style="font-weight:600; color:#fff; font-size:15px; margin-bottom:4px;" id="file-upload-label">
+                        Click to Browse or Drag &amp; Drop Presentation File
+                      </div>
+                      <div style="font-size:12px; color:var(--term-steel);" id="file-upload-info">
+                        Formats: <strong>.pptx, .ppt, .pdf</strong> &bull; Size: <strong>Up to 10MB</strong> &bull; Direct Google Drive Storage
+                      </div>
+                    </div>
+                    <div id="file-error-msg" style="display:none; color:var(--term-red); font-size:12px; font-family:var(--font-tactical); margin-top:6px;"></div>
+                  </div>
+
+                  <div class="wizard-nav-actions">
+                    <button type="button" class="btn-cyber-outline" onclick="goToStep(1)">
+                      <span>&#9668; BACK: TEAM DETAILS</span>
+                    </button>
+                    <button type="button" class="btn-terminator" onclick="goToStep(3)">
+                      <span>NEXT: REVIEW &amp; SUBMIT DOSSIER &#9658;</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- ================= STEP 3: REVIEW & SUBMISSION ================= -->
+                <div class="form-step" id="form-step-3">
+                  <div class="form-section-title">
+                    <span>03 // REVIEW MANIFEST &amp; FINAL SUBMISSION</span>
+                  </div>
+
+                  <div class="order-summary-box">
+                    <div class="summary-row">
+                      <span style="color:var(--term-steel);">Team Name:</span>
+                      <strong id="sum-team-name" style="color:#fff;">-</strong>
+                    </div>
+                    <div class="summary-row">
+                      <span style="color:var(--term-steel);">College / Institution:</span>
+                      <span id="sum-college" style="color:var(--term-chrome);">-</span>
+                    </div>
+                    <div class="summary-row">
+                      <span style="color:var(--term-steel);">Selected Track:</span>
+                      <span id="sum-track" style="color:var(--term-red);">-</span>
+                    </div>
+                    <div class="summary-row">
+                      <span style="color:var(--term-steel);">Team Leader:</span>
+                      <span id="sum-leader" style="color:#fff;">-</span>
+                    </div>
+                    <div class="summary-row">
+                      <span style="color:var(--term-steel);">Confirmed Crew Size:</span>
+                      <span id="sum-crew-size" style="color:#fff; font-weight:bold;">3 Members Total</span>
+                    </div>
+                    <div class="summary-row">
+                      <span style="color:var(--term-steel);">Idea Title:</span>
+                      <span id="sum-idea-title" style="color:#fff; font-weight:600;">-</span>
+                    </div>
+                    <div class="summary-row">
+                      <span style="color:var(--term-steel);">Idea Presentation File:</span>
+                      <span id="sum-ppt-file" style="color:var(--term-cyan); font-family:var(--font-tactical); font-size:13px;">Not Selected</span>
+                    </div>
+                    <div class="summary-row" id="summary-row-free" style="border-bottom:none;">
+                      <span style="color:var(--term-steel);">Round 1 Registration Fee:</span>
+                      <span style="color:var(--term-green); font-family:var(--font-tactical); font-size:13px; font-weight:bold;">FREE (&#8377;0 — No Payment Required)</span>
+                    </div>
+                    <div class="summary-row" id="summary-row-paid" style="border-bottom:none; display:none;">
+                      <span style="color:var(--term-steel);">Payment Screenshot:</span>
+                      <span id="sum-screenshot-file" style="color:var(--term-green); font-family:var(--font-tactical); font-size:13px;">Not Selected</span>
+                    </div>
+                  </div>
+
+                  <!-- ================= FREE ROUND 1 ENTRY BANNER ================= -->
+                  <div class="hud-panel" id="free-entry-banner" style="background:linear-gradient(180deg, rgba(14, 24, 18, 0.96) 0%, rgba(8, 12, 10, 0.98) 100%); border:1px solid var(--term-green); border-radius:4px; padding:24px 20px; margin-bottom:24px; box-shadow:0 0 30px rgba(0, 230, 118, 0.14);">
+                    <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(0,230,118,0.25); padding-bottom:10px; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
+                      <div style="font-family:var(--font-tactical); font-size:13px; font-weight:700; color:var(--term-green); letter-spacing:0.05em;">
+                        // ROUND 1 REGISTRATION FEE: FREE (&#8377;0)
+                      </div>
+                      <div class="term-badge term-badge-green" style="font-size:11px;">
+                        NO PAYMENT REQUIRED FOR STAGE 1
+                      </div>
+                    </div>
+                    <p style="font-size:14px; color:#e2e8f0; line-height:1.65; margin:0 0 12px;">
+                      Initial registration and online Idea PPT submission for <strong>ANTROTHON'27</strong> are completely <strong style="color:var(--term-green);">FREE</strong>. No bank transfer, UTR, or payment screenshot is required to submit your team application.
+                    </p>
+                    <div class="hud-panel" style="background:rgba(0, 230, 118, 0.06); border-color:rgba(0, 230, 118, 0.28); padding:10px 14px; border-radius:4px; margin:0;">
+                      <p style="font-size:12.5px; color:#cbd5e1; line-height:1.5; margin:0;">
+                        <strong style="color:var(--term-green);">&#10004; IMMEDIATE TICKET GENERATION:</strong> 
+                        Click <strong>Confirm &amp; Submit Registration</strong> below to log your team instantly, get your <strong>Team Identification Code</strong>, and unlock your <strong>Official WhatsApp Community</strong> link.
+                        <em id="free-finalist-fee-note">(The &#8377;350/participant finalist fee applies only if your team is shortlisted on 20 Jan 2027.)</em>
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- ================= DYNAMIC PAID MODE PANEL (SHOWN ONLY IF BACKEND SWITCHES AWAY FROM FREE) ================= -->
+                  <div class="hud-panel" id="paid-entry-panel" style="display:none; background:linear-gradient(180deg, rgba(14, 18, 26, 0.98) 0%, rgba(8, 10, 14, 0.98) 100%); border:1px solid var(--term-red); border-radius:4px; padding:24px 20px; margin-bottom:24px; box-shadow:0 0 30px rgba(255, 208, 0, 0.12);">
+                    <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,208,0,0.25); padding-bottom:10px; margin-bottom:18px; flex-wrap:wrap; gap:8px;">
+                      <div id="paid-fee-heading" style="font-family:var(--font-tactical); font-size:13px; font-weight:700; color:var(--term-red); letter-spacing:0.05em;">
+                        // OFFICIAL REGISTRATION FEE PAYMENT
+                      </div>
+                      <div class="term-badge term-badge-green" id="paid-mode-badge" style="font-size:11px;">
+                        DIRECT PAYMENT
+                      </div>
+                    </div>
+
+                    <div id="paid-payment-grid" class="upi-payment-grid">
+                      <!-- Bank Account Transfer Card -->
+                      <div class="bank-details-card" id="bank-payment-card" style="display:none;">
+                        <div class="bank-details-heading">// OFFICIAL BANK ACCOUNT DETAILS</div>
+
+                        <div class="bank-detail-row">
+                          <span class="bank-detail-label">Account Name</span>
+                          <div class="bank-detail-value" id="bank-acc-name">-</div>
+                        </div>
+
+                        <div class="bank-detail-row">
+                          <span class="bank-detail-label">Account Number</span>
+                          <div class="bank-detail-copy-row">
+                            <code class="bank-detail-code" id="bank-acc-no">-</code>
+                            <button type="button" class="btn-cyber-outline" onclick="copyTextFromEl('bank-acc-no', this)" style="padding:3px 9px; font-size:11px;">
+                              COPY
+                            </button>
+                          </div>
+                        </div>
+
+                        <div class="bank-detail-row">
+                          <span class="bank-detail-label">Bank Name</span>
+                          <div class="bank-detail-value" id="bank-name-val">-</div>
+                        </div>
+
+                        <div class="bank-detail-row">
+                          <span class="bank-detail-label">Branch</span>
+                          <div class="bank-detail-value" id="bank-branch-val">-</div>
+                        </div>
+
+                        <div class="bank-detail-row">
+                          <span class="bank-detail-label">IFSC Code</span>
+                          <div class="bank-detail-copy-row">
+                            <code class="bank-detail-code" id="bank-ifsc-code">-</code>
+                            <button type="button" class="btn-cyber-outline" onclick="copyTextFromEl('bank-ifsc-code', this)" style="padding:3px 9px; font-size:11px;">
+                              COPY
+                            </button>
+                          </div>
+                        </div>
+
+                        <div class="bank-detail-row">
+                          <span class="bank-detail-label">Payable Fee</span>
+                          <div class="bank-detail-value" id="bank-payable-fee" style="color:var(--term-green); font-size:16px;">-</div>
+                        </div>
+                      </div>
+
+                      <!-- UPI QR Card -->
+                      <div id="upi-qr-card" style="text-align:center; display:none;">
+                        <div style="background:#ffffff; padding:10px; border-radius:10px; display:inline-block; box-shadow:0 6px 24px rgba(0,0,0,0.6); margin-bottom:10px;">
+                          <img id="upi-qr-img" src="/static/img/payment_qr.jpg" alt="UPI Payment QR Code" style="width:190px; height:auto; display:block; border-radius:6px;">
+                        </div>
+                        <div style="font-size:12px; color:#e2e8f0; font-family:var(--font-tactical); margin-bottom:4px;">
+                          PAYEE: <strong id="upi-payee-name">-</strong>
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;">
+                          <code id="upi-id-badge" style="background:rgba(255,208,0,0.1); border:1px solid rgba(255,208,0,0.3); padding:3px 8px; border-radius:3px; color:var(--term-red); font-size:12px; font-weight:bold;">-</code>
+                          <button type="button" class="btn-cyber-outline" onclick="copyUpiId()" id="btn-copy-upi" style="padding:3px 8px; font-size:11px;">
+                            COPY
+                          </button>
+                        </div>
+                        <div style="margin-top:10px;">
+                          <a id="upi-app-deep-link" href="#" class="btn-cyber-outline" style="border-color:#00e676; color:#00e676; font-size:11px; padding:6px 12px; text-decoration:none; display:inline-block;">
+                            Open in UPI App
+                          </a>
+                        </div>
+                      </div>
+
+                      <!-- Instructions & UTR input -->
+                      <div>
+                        <div style="font-family:var(--font-tactical); font-size:12px; color:var(--term-steel); margin-bottom:12px; line-height:1.6;">
+                          <strong style="color:#ffffff;">PAYMENT INSTRUCTIONS:</strong>
+                          <ol style="margin:6px 0 0 16px; padding:0; color:#cbd5e1;">
+                            <li>Complete the payment using the official payment details displayed alongside.</li>
+                            <li>Copy the <strong>Transaction Reference / UTR Number</strong> from your payment receipt.</li>
+                            <li>Enter the UTR / Reference Number and upload your <strong>Payment Screenshot</strong> below to complete registration.</li>
+                          </ol>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom:16px;">
+                          <label class="form-label" for="upi_transaction_id" id="upi-utr-label">
+                            Transaction Reference ID / UTR Number <span class="required">*</span>
+                          </label>
+                          <input type="text" id="upi_transaction_id" class="form-control" 
+                                 placeholder="e.g. 412345678901 (UTR / IMPS / UPI Ref No.)" maxlength="35" autocomplete="off"
+                                 style="font-family:var(--font-tactical); font-size:15px; letter-spacing:1px;">
+                          <span class="form-hint" style="color:var(--term-cyan);">
+                            &#9670; Check your transaction receipt in GPay/PhonePe/NetBanking for the 'UTR' or 'Reference Number'.
+                          </span>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom:16px;">
+                          <label class="form-label" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <span>Upload Payment Screenshot (Receipt) <span class="required">*</span></span>
+                            <span style="font-size:11px; color:var(--term-cyan); font-weight:normal;">PNG, JPG, WEBP, PDF (Max 10MB)</span>
+                          </label>
+                          <div class="file-upload-box" id="screenshot-drop-zone" style="padding:16px; border:1.5px dashed var(--term-green); border-radius:6px; cursor:pointer; text-align:center; background:rgba(0, 230, 118, 0.03); transition:all 0.2s ease;">
+                            <input type="file" id="payment_screenshot" name="payment_screenshot" accept="image/*,.pdf" style="display:none;">
+                            <div style="color:var(--term-green); margin-bottom:6px;">
+                              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                <polyline points="21 15 16 10 5 21"></polyline>
+                              </svg>
+                            </div>
+                            <div style="font-weight:600; color:#fff; font-size:13px; margin-bottom:3px;" id="screenshot-upload-label">
+                              Click to Browse or Drag &amp; Drop Screenshot
+                            </div>
+                            <div style="font-size:11px; color:var(--term-steel);" id="screenshot-upload-info">
+                              PNG, JPG, WEBP, or PDF &bull; Saved directly to Google Drive for jury review
+                            </div>
+                          </div>
+                          <div id="screenshot-error-msg" style="display:none; color:var(--term-red); font-size:12px; font-family:var(--font-tactical); margin-top:6px;"></div>
+                        </div>
+
+                        <div class="hud-panel" style="background:rgba(0, 230, 118, 0.05); border-color:rgba(0, 230, 118, 0.25); padding:10px 14px; border-radius:4px;">
+                          <p style="font-size:12px; color:#cbd5e1; line-height:1.5; margin:0;">
+                            <strong style="color:var(--term-green);">&#10004; IMMEDIATE TICKET GENERATION:</strong> 
+                            Submitting your UTR / Reference ID and Payment Screenshot logs your team instantly and unlocks the <strong>Official WhatsApp Community</strong> link.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="hud-panel" style="background:rgba(0, 230, 118, 0.05); border-color:rgba(0, 230, 118, 0.25); margin-bottom:24px; width:100%; box-sizing:border-box;">
+                    <p style="font-size:13px; color:#cbd5e1; line-height:1.6; margin:0; word-break:break-word;">
+                      <strong style="color:var(--term-green);">&#9670; SUBMISSION VERIFICATION:</strong> 
+                      <span id="verify-text-free">Please verify that your Team Name, Track, Leader &amp; Crew credentials, and Idea Presentation file are all complete and accurate.</span>
+                      <span id="verify-text-paid" style="display:none;">Please verify that your Team Name, Track, Leader &amp; Crew credentials, Idea Presentation file, UTR / Reference ID, and Payment Screenshot are all complete and accurate.</span>
+                      Click <strong>Confirm &amp; Submit Registration</strong> below to finalize your registration with PIIC.
+                    </p>
+                  </div>
+
+                  <div class="wizard-nav-actions">
+                    <button type="button" class="btn-cyber-outline" onclick="goToStep(2)">
+                      <span>&#9668; BACK: IDEA DOSSIER</span>
+                    </button>
+                    <button type="button" class="btn-terminator" id="btn-proceed-pay" style="padding:14px 32px; font-size:14px;">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                      </svg>
+                      <span>CONFIRM &amp; SUBMIT REGISTRATION</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="term-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <div class="footer-brand-header">
+              <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Logo" class="footer-brand-logo">
+              <div class="footer-brand-text">
+                <div class="term-brand-name">ANTROTHON<span>'27</span></div>
+                <p class="tagline-mono footer-tagline">"THINK HUMAN. INNOVATE FOR SOCIETY."</p>
+              </div>
+            </div>
+            <p class="footer-brand-desc">
+              A 24-hour National level inter-college hackathon empowering students to engineer responsible, human-centered technological solutions.
+            </p>
+            <div class="footer-social-wrap">
+              <a href="https://www.instagram.com/antrothon.pcas/" target="_blank" rel="noopener noreferrer" class="footer-instagram-link">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                </svg>
+                <span>antrothon.pcas</span>
+              </a>
+            </div>
+          </div>
+          <div>
+            <h5 style="color:#fff; margin-bottom:16px;">Direct Commands</h5>
+            <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:14px;">
+              <li><a href="/#tracks" style="color:var(--term-steel); text-decoration:none;">Thematic Tracks</a></li>
+              <li><a href="/download/idea-template" download style="color:var(--term-cyan); text-decoration:none;">Download PPT Template</a></li>
+              <li><a href="/register" style="color:var(--term-steel); text-decoration:none;">Team Registration</a></li>
+            </ul>
+          </div>
+          <div>
+            <h5 style="color:#fff; margin-bottom:14px;">Organized By</h5>
+            <div class="footer-organizer-logos">
+              <img src="/static/img/patrician_logo.png" alt="Patrician College Logo" style="width:46px; height:46px; object-fit:contain; filter:drop-shadow(0 0 8px rgba(255,208,0,0.4)); flex-shrink:0;">
+              <div style="background:#ffffff; padding:3px 8px; border-radius:4px; display:inline-flex; align-items:center; box-shadow:0 0 10px rgba(255,255,255,0.25); flex-shrink:0;">
+                <img src="/static/img/iic_logo.png" alt="Institution's Innovation Council" style="height:30px; width:auto; display:block;">
+              </div>
+            </div>
+            <p style="font-size:14px; color:var(--term-steel); margin-bottom:6px;">
+              <strong>Patrician Institution Innovation Council (PIIC)</strong><br>
+              Patrician College of Arts and Science<br>
+              Canal Bank Road, Gandhi Nagar, Adyar, Chennai - 600020
+            </p>
+            <p style="font-size:13px; color:var(--term-red); font-family:var(--font-tactical); margin-top:8px;">
+              <a href="mailto:iicpatrician@patriciancollege.ac.in" style="color:var(--term-red);">iicpatrician@patriciancollege.ac.in</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="footer-copy">
+          <div>
+            &copy; 2026–2027 Patrician Institution's Innovation Council. All Rights Reserved.
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Background Music Audio Element -->
+  <audio id="term-bgm" src="/static/audio/bgm.mp3" loop preload="auto" style="display:none;"></audio>
+
+  <script src="/static/js/runtime-config.js?v=1"></script>
+  <script src="/static/js/api.js?v=1"></script>
+  <script src="/static/js/terminator.js?v=25"></script>
+  <script>
+    window.IS_PREVIEW_MODE = false;
+    window.APP_CONFIG = {
+      minTeamMembers: 3,
+      maxTeamMembers: 4,
+      registrationFeeInr: 0,
+      paymentMode: 'free',
+      isFreeRegistration: true
+    };
+    function copyPaymentValue(text, btn) {
+      if (navigator.clipboard && text) navigator.clipboard.writeText(text);
+      if (btn) {
+        const prev = btn.dataset.origLabel || btn.textContent.trim();
+        btn.dataset.origLabel = prev;
+        btn.textContent = 'COPIED!';
+        setTimeout(() => { btn.textContent = prev; }, 2500);
+      }
+    }
+    function copyTextFromEl(elId, btn) {
+      const el = document.getElementById(elId);
+      const val = el ? el.textContent.trim() : '';
+      copyPaymentValue(val, btn);
+    }
+    function copyUpiId() {
+      const el = document.getElementById('upi-id-badge');
+      const val = el ? el.textContent.trim() : '';
+      copyPaymentValue(val, document.getElementById('btn-copy-upi'));
+    }
+  </script>
+  <script src="/static/js/register.js?v=31"></script>
+</body>
+</html>

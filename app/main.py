@@ -14,6 +14,7 @@ from typing import Optional, List, Dict, Any, Tuple
 from dotenv import load_dotenv
 
 from fastapi import FastAPI, Request, Form, Depends, HTTPException, status, Query, UploadFile, File, BackgroundTasks
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -37,6 +38,17 @@ app = FastAPI(
     title="ANTROTHON'27 Hackathon Platform",
     description="Think Human. Innovate for Society. Inter-College Hackathon by PIIC",
     version="1.0.0"
+)
+
+# Cross-origin support for Cloudflare Pages frontend -> Render backend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 # Add session middleware for admin authentication
@@ -114,6 +126,99 @@ def _sync_all_to_sheets_background() -> None:
         _sync_all_to_sheets(db_bg)
     finally:
         db_bg.close()
+
+
+def _get_public_config_payload(db: Optional[Session] = None) -> Dict[str, Any]:
+    """Returns non-sensitive runtime settings and live registration counts for static frontends."""
+    total_registered = 0
+    if db is not None:
+        try:
+            total_registered = db.query(Registration).filter(Registration.payment_status.in_(("paid", "free"))).count()
+        except Exception as err:
+            logger.warning("Failed counting registered teams for /api/config: %s", err)
+    return {
+        "min_team_members": settings.MIN_TEAM_MEMBERS,
+        "max_team_members": settings.MAX_TEAM_MEMBERS,
+        "total_finalists": settings.TOTAL_FINALISTS,
+        "registration_fee_inr": settings.REGISTRATION_FEE_INR,
+        "finalist_fee_per_head_inr": settings.FINALIST_FEE_PER_HEAD_INR,
+        "payment_mode": settings.PAYMENT_MODE,
+        "is_free_registration": settings.is_free_registration,
+        "is_registration_open": settings.is_registration_open,
+        "razorpay_configured": settings.is_razorpay_configured,
+        "razorpay_key_id": settings.RAZORPAY_KEY_ID or "rzp_test_simulated",
+        "bank_account_name": settings.BANK_ACCOUNT_NAME,
+        "bank_account_number": settings.BANK_ACCOUNT_NUMBER,
+        "bank_name": settings.BANK_NAME,
+        "bank_branch": settings.BANK_BRANCH,
+        "bank_ifsc": settings.BANK_IFSC,
+        "upi_id": settings.UPI_ID,
+        "upi_payee_name": settings.UPI_PAYEE_NAME,
+        "upi_qr_image": settings.UPI_QR_IMAGE,
+        "whatsapp_track_1_url": settings.WHATSAPP_TRACK_1_URL,
+        "whatsapp_track_2_url": settings.WHATSAPP_TRACK_2_URL,
+        "whatsapp_track_3_url": settings.WHATSAPP_TRACK_3_URL,
+        "instagram_url": settings.INSTAGRAM_URL,
+        "registration_open_date": settings.REGISTRATION_OPEN_DATE_STR,
+        "registration_deadline": settings.REGISTRATION_DEADLINE_STR,
+        "finalist_announcement_date": settings.FINALIST_ANNOUNCEMENT_DATE_STR,
+        "hackathon_start_date": settings.HACKATHON_START_DATE_STR,
+        "hackathon_end_date": settings.HACKATHON_END_DATE_STR,
+        "registered_teams_count": total_registered,
+    }
+
+
+@app.get("/api/health")
+async def api_health():
+    return {"status": "ok", "service": "antrothon-backend", "version": "1.0.0"}
+
+
+@app.get("/api/config")
+def api_public_config(db: Session = Depends(get_db)):
+    return _get_public_config_payload(db)
+
+
+@app.get("/api/confirmation/{team_code}")
+def api_confirmation_details(team_code: str, db: Session = Depends(get_db)):
+    reg = db.query(Registration).filter(Registration.team_code == team_code).first()
+    if not reg:
+        return JSONResponse(status_code=404, content={"success": False, "message": "Registration record not found."})
+
+    track_lower = (reg.track or "").lower()
+    if "track 1" in track_lower or "safety" in track_lower or "1" in track_lower:
+        wa_url = settings.WHATSAPP_TRACK_1_URL
+        track_num = "1"
+        track_name = "Track 1: Human Safety, Rights & Empowerment"
+    elif "track 2" in track_lower or "health" in track_lower or "education" in track_lower or "2" in track_lower:
+        wa_url = settings.WHATSAPP_TRACK_2_URL
+        track_num = "2"
+        track_name = "Track 2: Health, Education & Digital Innovation"
+    elif "track 3" in track_lower or "sustainability" in track_lower or "communities" in track_lower or "3" in track_lower:
+        wa_url = settings.WHATSAPP_TRACK_3_URL
+        track_num = "3"
+        track_name = "Track 3: Sustainability & Smart Communities"
+    else:
+        wa_url = settings.WHATSAPP_TRACK_1_URL
+        track_num = "1"
+        track_name = reg.track
+
+    return {
+        "success": True,
+        "registration": reg.to_dict(),
+        "members": reg.get_members(),
+        "whatsapp_url": wa_url,
+        "track_num": track_num,
+        "track_name": track_name,
+        "payment_details": {
+            "finalist_fee_per_head_inr": settings.FINALIST_FEE_PER_HEAD_INR,
+            "bank_account_name": settings.BANK_ACCOUNT_NAME,
+            "bank_account_number": settings.BANK_ACCOUNT_NUMBER,
+            "bank_ifsc": settings.BANK_IFSC,
+            "upi_id": settings.UPI_ID,
+            "upi_payee_name": settings.UPI_PAYEE_NAME,
+            "instagram_url": settings.INSTAGRAM_URL,
+        },
+    }
 
 
 # Inject common context to all templates
@@ -344,7 +449,7 @@ def _store_upload_bytes(
         drive_res = str(drive_err)
         logger.warning("Google Drive %s upload error: %s", file_kind, drive_err)
 
-    if os.getenv("VERCEL") and gdrive_service.is_configured():
+    if (os.getenv("VERCEL") or os.getenv("RENDER")) and gdrive_service.is_configured():
         return False, "", saved_filename, f"Could not save {file_kind} to Google Drive ({drive_res}). Please try again."
 
     # Local / non-serverless fallback
@@ -1160,8 +1265,74 @@ async def api_notify_me(
 
 # ----------------- ADMIN PORTAL ----------------- #
 
+def _sign_admin_token(username: str) -> str:
+    payload_dict = {
+        "sub": username,
+        "role": "admin",
+        "exp": int(time.time()) + 86400,
+    }
+    payload_bytes = json.dumps(payload_dict, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    payload_b64 = base64.urlsafe_b64encode(payload_bytes).decode("ascii")
+    sig = hmac.new(settings.SECRET_KEY.encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{payload_b64}.{sig}"
+
+
+def _verify_admin_token(token: str) -> bool:
+    if not token or "." not in token:
+        return False
+    try:
+        payload_b64, sig = token.rsplit(".", 1)
+        expected_sig = hmac.new(
+            settings.SECRET_KEY.encode("utf-8"),
+            payload_b64.encode("ascii"),
+            hashlib.sha256,
+        ).hexdigest()
+        if not secrets.compare_digest(sig, expected_sig):
+            return False
+        payload_bytes = base64.urlsafe_b64decode(payload_b64.encode("ascii"))
+        data = json.loads(payload_bytes.decode("utf-8"))
+        if not isinstance(data, dict) or data.get("role") != "admin":
+            return False
+        return int(data.get("exp", 0)) >= int(time.time())
+    except Exception:
+        return False
+
+
 def get_current_admin(request: Request) -> bool:
-    return bool(request.session.get("admin_logged_in"))
+    if request.session.get("admin_logged_in"):
+        return True
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        return _verify_admin_token(auth_header[7:].strip())
+    return False
+
+
+@app.post("/api/admin/login")
+async def api_admin_login(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(status_code=400, content={"success": False, "message": "Invalid JSON payload."})
+
+    username = str(body.get("username", "")).strip()
+    password = str(body.get("password", ""))
+    valid_user = secrets.compare_digest(username.encode("utf-8"), settings.ADMIN_USERNAME.encode("utf-8"))
+    valid_pass = secrets.compare_digest(password.encode("utf-8"), settings.ADMIN_PASSWORD.encode("utf-8"))
+    if valid_user and valid_pass:
+        request.session["admin_logged_in"] = True
+        token = _sign_admin_token(username)
+        return {"success": True, "token": token, "expires_in": 86400}
+
+    return JSONResponse(status_code=401, content={"success": False, "message": "Invalid username or password. Please try again."})
+
+
+@app.post("/api/admin/logout")
+async def api_admin_logout(request: Request):
+    request.session.clear()
+    response = JSONResponse({"success": True})
+    response.delete_cookie("session")
+    return response
+
 
 @app.get("/admin/login", response_class=HTMLResponse)
 async def admin_login_page(request: Request):
@@ -1194,23 +1365,17 @@ async def admin_logout(request: Request):
     response.delete_cookie("session")
     return response
 
-@app.get("/admin", response_class=HTMLResponse)
-async def admin_dashboard(
-    request: Request,
+
+def _compute_admin_dashboard_data(
+    db: Session,
     background_tasks: BackgroundTasks,
-    track: Optional[str] = Query(None),
-    status_filter: Optional[str] = Query(None),
-    search: Optional[str] = Query(None),
-    reg_date: Optional[str] = Query(None),
-    date_range: Optional[str] = Query(None),
-    sort_order: Optional[str] = Query("newest"),
-    db: Session = Depends(get_db)
-):
-    if not get_current_admin(request):
-        return RedirectResponse("/admin/login", status_code=status.HTTP_302_FOUND)
-
-    context = get_base_context(request)
-
+    track: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    search: Optional[str] = None,
+    reg_date: Optional[str] = None,
+    date_range: Optional[str] = None,
+    sort_order: Optional[str] = "newest",
+) -> Dict[str, Any]:
     now_ist = to_ist(utc_now_naive())
     today_ist_date = now_ist.date()
     yesterday_ist_date = today_ist_date - timedelta(days=1)
@@ -1220,7 +1385,6 @@ async def admin_dashboard(
     clean_date_range = (date_range or "").strip()
     clean_sort_order = "oldest" if (sort_order or "").strip().lower() == "oldest" else "newest"
 
-    # Backfill missing IST display timestamps on existing records once so DB & UI match
     all_regs = db.query(Registration).order_by(Registration.created_at.desc(), Registration.id.desc()).all()
     backfilled = False
     for r in all_regs:
@@ -1230,7 +1394,6 @@ async def admin_dashboard(
     if backfilled:
         db.commit()
 
-    # Base query
     query = db.query(Registration)
     if track:
         query = query.filter(Registration.track == track)
@@ -1247,7 +1410,6 @@ async def admin_dashboard(
             (Registration.leader_email.ilike(search_fmt))
         )
 
-    # IST Calendar Date / Range Filter (converted to naive UTC bounds for DB index filtering)
     filter_start_date = None
     filter_end_date = None
     if clean_reg_date:
@@ -1279,7 +1441,6 @@ async def admin_dashboard(
     else:
         registrations = query.order_by(Registration.created_at.desc(), Registration.id.desc()).all()
 
-    # Calculate metrics
     total_teams = len(all_regs)
     paid_teams = sum(1 for r in all_regs if r.payment_status == "paid")
     free_teams = sum(1 for r in all_regs if r.payment_status == "free" or (r.amount_paid or 0) == 0)
@@ -1291,7 +1452,6 @@ async def admin_dashboard(
     total_participants = sum(r.member_count for r in all_regs if r.payment_status in ("paid", "free"))
     total_revenue_inr = sum((r.amount_paid or 0) for r in all_regs if r.payment_status == "paid")
 
-    # Registration date/time activity monitor stats (IST)
     today_registrations_count = 0
     yesterday_registrations_count = 0
     week_registrations_count = 0
@@ -1321,7 +1481,6 @@ async def admin_dashboard(
     daily_timeline = sorted(daily_buckets.values(), key=lambda x: x["iso"], reverse=True)[:7]
     latest_registration = next((r for r in all_regs if r.created_at), all_regs[0] if all_regs else None)
 
-    # Track distribution
     track1_count = sum(1 for r in all_regs if "Safety" in r.track)
     track2_count = sum(1 for r in all_regs if "Health" in r.track or "Education" in r.track)
     track3_count = sum(1 for r in all_regs if "Sustainability" in r.track)
@@ -1329,7 +1488,13 @@ async def admin_dashboard(
     recent_audit_logs = db.query(RegistrationAuditLog).order_by(RegistrationAuditLog.created_at.desc()).limit(100).all()
     total_audits = db.query(RegistrationAuditLog).count()
 
-    context.update({
+    global _last_sheets_auto_sync_mono
+    now_mono = time.monotonic()
+    if _last_sheets_auto_sync_mono == 0.0 or (now_mono - _last_sheets_auto_sync_mono) > 300:
+        _last_sheets_auto_sync_mono = now_mono
+        background_tasks.add_task(_sync_all_to_sheets_background)
+
+    return {
         "registrations": registrations,
         "registrations_dict": {r.id: r.to_dict() for r in registrations},
         "total_teams": total_teams,
@@ -1361,15 +1526,103 @@ async def admin_dashboard(
         "today_date_iso": today_ist_date.strftime("%Y-%m-%d"),
         "daily_timeline": daily_timeline,
         "latest_registration": latest_registration,
-    })
+    }
 
-    # Auto-sync existing DB records to Google Sheets cleanly in background on first load / periodic check
-    global _last_sheets_auto_sync_mono
-    now_mono = time.monotonic()
-    if _last_sheets_auto_sync_mono == 0.0 or (now_mono - _last_sheets_auto_sync_mono) > 300:
-        _last_sheets_auto_sync_mono = now_mono
-        background_tasks.add_task(_sync_all_to_sheets_background)
 
+@app.get("/api/admin/dashboard")
+async def api_admin_dashboard(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    track: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    reg_date: Optional[str] = Query(None),
+    date_range: Optional[str] = Query(None),
+    sort_order: Optional[str] = Query("newest"),
+    db: Session = Depends(get_db),
+):
+    if not get_current_admin(request):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    data = _compute_admin_dashboard_data(
+        db=db,
+        background_tasks=background_tasks,
+        track=track,
+        status_filter=status_filter,
+        search=search,
+        reg_date=reg_date,
+        date_range=date_range,
+        sort_order=sort_order,
+    )
+    regs_serialized = [r.to_dict() for r in data["registrations"]]
+    latest_obj = data["latest_registration"]
+    return {
+        "success": True,
+        "registrations": regs_serialized,
+        "registrations_dict": data["registrations_dict"],
+        "total_teams": data["total_teams"],
+        "paid_teams": data["paid_teams"],
+        "free_teams": data["free_teams"],
+        "completed_teams": data["completed_teams"],
+        "finalist_teams": data["finalist_teams"],
+        "total_finalists_quota": data["total_finalists_quota"],
+        "total_participants": data["total_participants"],
+        "total_revenue_inr": data["total_revenue_inr"],
+        "pending_reviews_teams": data["pending_reviews_teams"],
+        "submitted_teams": data["submitted_teams"],
+        "under_review_teams": data["under_review_teams"],
+        "track1_count": data["track1_count"],
+        "track2_count": data["track2_count"],
+        "track3_count": data["track3_count"],
+        "total_audits": data["total_audits"],
+        "selected_track": data["selected_track"],
+        "selected_status": data["selected_status"],
+        "search_term": data["search_term"],
+        "selected_reg_date": data["selected_reg_date"],
+        "selected_date_range": data["selected_date_range"],
+        "selected_sort_order": data["selected_sort_order"],
+        "today_registrations_count": data["today_registrations_count"],
+        "yesterday_registrations_count": data["yesterday_registrations_count"],
+        "week_registrations_count": data["week_registrations_count"],
+        "today_date_label": data["today_date_label"],
+        "today_date_iso": data["today_date_iso"],
+        "daily_timeline": data["daily_timeline"],
+        "latest_registration": latest_obj.to_dict() if latest_obj else None,
+        "config": {
+            "min_team_members": settings.MIN_TEAM_MEMBERS,
+            "max_team_members": settings.MAX_TEAM_MEMBERS,
+            "registration_fee_inr": settings.REGISTRATION_FEE_INR,
+            "is_free_registration": settings.is_free_registration,
+        },
+    }
+
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_dashboard(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    track: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    reg_date: Optional[str] = Query(None),
+    date_range: Optional[str] = Query(None),
+    sort_order: Optional[str] = Query("newest"),
+    db: Session = Depends(get_db)
+):
+    if not get_current_admin(request):
+        return RedirectResponse("/admin/login", status_code=status.HTTP_302_FOUND)
+
+    context = get_base_context(request)
+    context.update(_compute_admin_dashboard_data(
+        db=db,
+        background_tasks=background_tasks,
+        track=track,
+        status_filter=status_filter,
+        search=search,
+        reg_date=reg_date,
+        date_range=date_range,
+        sort_order=sort_order,
+    ))
     return templates.TemplateResponse(request=request, name="admin/dashboard.html", context=context)
 
 @app.post("/api/admin/registration/{reg_id}/status")

@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — ANTROTHON'27</title>
+  <meta name="description" content="Admin Command Panel — ANTROTHON'27 Hackathon Platform.">
+  <meta name="theme-color" content="#ffd000">
+
+  <link rel="icon" type="image/png" href="/static/img/logo.png?v=5">
+  <link rel="apple-touch-icon" href="/static/img/logo.png?v=5">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/static/css/terminator.css?v=25">
+  <link rel="stylesheet" href="/static/css/components.css?v=29">
+  <link rel="stylesheet" href="/static/css/admin.css?v=10">
+</head>
+<body data-countdown-target="2027-01-17T23:59:59">
+
+  <div class="crt-overlay"></div>
+  <div class="cyber-grid"></div>
+  <div class="red-vignette"></div>
+
+  <!-- Top HUD Telemetry Status Bar -->
+  <header class="hud-bar" id="hud-top-bar">
+    <div class="hud-telemetry-item">
+      <span class="pulse-led"></span>
+      <span class="mono-tag">
+        <span class="hud-status-full">SYS.STATUS: ARMED // DEFENSE GRID ACTIVE</span>
+        <span class="hud-status-short">SYS.STATUS: ARMED</span>
+      </span>
+    </div>
+    <div class="hud-telemetry-item">
+      <span class="mono-tag" id="hud-live-clock">T-SYS: --:--:-- IST</span>
+      <span class="mono-tag" id="hud-live-location" style="color:var(--term-yellow, #ffd000);">[LOC: 13.0067° N, 80.2570° E]</span>
+    </div>
+    <div class="hud-telemetry-item">
+      <button type="button" class="btn-sound-toggle" id="term-sound-toggle" title="Toggle Background Music & Tactical Audio (Mute / Unmute)">
+        <svg class="audio-icon audio-icon-unmuted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg class="audio-icon audio-icon-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <span class="sound-state-text">HUD AUDIO: OFF</span>
+      </button>
+    </div>
+  </header>
+  <script>
+    (function(){
+      var h = document.getElementById('hud-top-bar');
+      if (h) {
+        document.documentElement.style.setProperty('--hud-height', h.offsetHeight + 'px');
+      }
+    })();
+  </script>
+
+  <div class="content-wrapper">
+    <!-- Main Navigation Bar -->
+    <nav class="term-navbar">
+      <a href="/" class="term-logo-wrapper">
+        <div class="nav-inst-group" style="display:inline-flex; align-items:center; gap:8px;">
+          <img src="/static/img/patrician_logo.png" alt="Patrician College" style="width:30px; height:30px; object-fit:contain; filter:drop-shadow(0 0 6px rgba(255,208,0,0.4)); flex-shrink:0;">
+          <div style="background:#ffffff; border-radius:3px; padding:2px 5px; display:inline-flex; align-items:center; flex-shrink:0;">
+            <img src="/static/img/iic_logo.png" alt="IIC Logo" style="height:18px; width:auto; display:block;">
+          </div>
+        </div>
+        <div class="term-emblem">
+          <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Emblem">
+        </div>
+        <div>
+          <div class="term-brand-name">ANTROTHON<span>'27</span></div>
+          <div class="term-brand-sub">PATRICIAN COLLEGE OF ARTS AND SCIENCE</div>
+        </div>
+      </a>
+
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Toggle navigation">
+        <svg class="icon-hamburger" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+        <svg class="icon-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <ul class="term-nav-links" id="term-nav-links">
+        <li><a href="/#about" class="term-nav-link">About</a></li>
+        <li><a href="/#tracks" class="term-nav-link">Tracks</a></li>
+        <li><a href="/#timeline" class="term-nav-link">Timeline</a></li>
+        <li><a href="/#fees" class="term-nav-link">Fees &amp; Rules</a></li>
+        <li><a href="/#team" class="term-nav-link">Organizing Team</a></li>
+        <li><a href="/#faq" class="term-nav-link">FAQ</a></li>
+        <li><a href="/download/idea-template" class="term-nav-link" download style="color:var(--term-cyan); font-weight:600;">PPT Template</a></li>
+        <li>
+          <a href="/register" class="btn-terminator" style="padding: 8px 18px; font-size: 11px;">
+            <span>REGISTER TEAM</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+
+    <!-- Main Dynamic Content -->
+    <main>
+      <section class="section" style="padding-top:40px;">
+        <div class="container" style="max-width:1380px;">
+
+          <!-- TOP HEADER ROW -->
+          <div class="admin-header-row">
+            <div class="admin-title-group" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+                <img src="/static/img/patrician_logo.png" alt="Patrician College Logo" style="width:44px; height:44px; object-fit:contain; filter:drop-shadow(0 0 8px rgba(255,208,0,0.4)); flex-shrink:0;" title="Patrician College of Arts and Science">
+                <div style="background:#ffffff; padding:3px 6px; border-radius:4px; display:inline-flex; align-items:center; box-shadow:0 0 8px rgba(255,255,255,0.25); flex-shrink:0;" title="Institution's Innovation Council (Ministry of Education Initiative)">
+                  <img src="/static/img/iic_logo.png" alt="Institution's Innovation Council" style="height:24px; width:auto; display:block;">
+                </div>
+                <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Logo" style="width:52px; height:52px; object-fit:contain; display:block; filter:drop-shadow(0 0 10px rgba(255,208,0,0.5)); flex-shrink:0;">
+              </div>
+              <div>
+                <div class="term-badge" style="margin-bottom:6px;">Patrician Institution's Innovation Council (PIIC)</div>
+                <h1 style="margin:0; font-size:24px;">Antrothon'27 &mdash; Admin Panel</h1>
+              </div>
+            </div>
+
+            <div class="admin-actions">
+              <!-- Export to Excel (.xlsx) -->
+              <button type="button" id="btn-export-excel" class="btn-terminator" style="padding:10px 18px; font-size:12px;" title="Download all registrations as an Excel file">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export Excel</span>
+              </button>
+
+              <!-- Export to CSV -->
+              <button type="button" id="btn-export-csv" class="btn-cyber-outline" style="padding:10px 18px; font-size:12px;" title="Download all registrations as a CSV file">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export CSV</span>
+              </button>
+
+              <!-- Logout -->
+              <button type="button" id="btn-admin-logout" class="btn-cyber-outline" style="padding:10px 14px; font-size:12px; color:var(--term-red);" title="Sign out">
+                Logout
+              </button>
+            </div>
+          </div>
+
+          <!-- METRICS OVERVIEW -->
+          <div class="admin-metrics-grid">
+            <!-- Total Teams -->
+            <div class="metric-card">
+              <div class="hud-corner hud-corner-tl"></div>
+              <div class="hud-corner hud-corner-br"></div>
+              <div class="metric-label">
+                <span>Total Registrations</span>
+                <span style="color:var(--term-red);">&#9658;</span>
+              </div>
+              <div class="metric-value" id="metric-total-teams">-</div>
+              <div class="metric-sub" id="metric-total-sub">-</div>
+            </div>
+
+            <!-- Finalists Quota Tracker -->
+            <div class="metric-card">
+              <div class="hud-corner hud-corner-tl"></div>
+              <div class="hud-corner hud-corner-br"></div>
+              <div class="metric-label">
+                <span>Finalists Selected</span>
+                <span id="metric-finalists-target" style="color:var(--term-amber);">Target: 30</span>
+              </div>
+              <div class="metric-value" style="color:var(--term-red);">
+                <span id="metric-finalists-count">-</span> <span class="metric-quota-max" id="metric-finalists-quota-max">/ 30</span>
+              </div>
+              <div class="quota-bar-wrapper">
+                <div class="quota-bar-fill" id="metric-quota-bar" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Confirmed Participants -->
+            <div class="metric-card">
+              <div class="hud-corner hud-corner-tl"></div>
+              <div class="hud-corner hud-corner-br"></div>
+              <div class="metric-label">
+                <span>Total Participants</span>
+                <span style="color:var(--term-green);">&#9670;</span>
+              </div>
+              <div class="metric-value" id="metric-participants">-</div>
+              <div class="metric-sub">Leaders + Team Members</div>
+            </div>
+
+            <!-- Initial Fee Revenue -->
+            <div class="metric-card">
+              <div class="hud-corner hud-corner-tl"></div>
+              <div class="hud-corner hud-corner-br"></div>
+              <div class="metric-label">
+                <span>Fees Collected</span>
+                <span style="color:var(--term-green);">&#8377;</span>
+              </div>
+              <div class="metric-value" id="metric-revenue" style="color:var(--term-green);">&#8377;-</div>
+              <div class="metric-sub">From Completed Registrations</div>
+            </div>
+
+            <!-- Pending Reviews Tracker -->
+            <div class="metric-card">
+              <div class="hud-corner hud-corner-tl"></div>
+              <div class="hud-corner hud-corner-br"></div>
+              <div class="metric-label">
+                <span>Pending Reviews</span>
+                <span style="color:var(--term-cyan);">&#9679;</span>
+              </div>
+              <div class="metric-value" id="metric-pending-reviews" style="color:var(--term-amber);">-</div>
+              <div class="metric-sub" id="metric-pending-sub">-</div>
+            </div>
+          </div>
+
+          <!-- REGISTRATION DATE & TIME MONITOR -->
+          <div class="hud-panel admin-activity-monitor">
+            <div class="monitor-grid">
+              <div class="monitor-block">
+                <div class="monitor-label">ACTIVITY MONITOR (IST)</div>
+                <div class="monitor-stat-row" id="monitor-period-row"></div>
+              </div>
+
+              <div class="monitor-block">
+                <div class="monitor-label">LATEST REGISTRATION TIMESTAMP</div>
+                <div id="monitor-latest-wrapper">
+                  <div style="font-size:12px; color:var(--term-steel); font-family:var(--font-tactical);">Loading...</div>
+                </div>
+              </div>
+
+              <div class="monitor-block monitor-block-wide" id="monitor-daily-block" style="display:none;">
+                <div class="monitor-label">DAILY REGISTRATION COUNTS (CLICK DATE TO FILTER)</div>
+                <div class="monitor-stat-row" id="monitor-daily-row"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FILTER TOOLBAR -->
+          <div class="admin-toolbar">
+            <form id="admin-filter-form" method="GET" action="/admin" style="display:flex; gap:12px; flex-wrap:wrap; width:100%; align-items:center;">
+              <input type="text" name="search" class="admin-search-input" placeholder="Search by team name, code, leader, college..." value="">
+
+              <select name="track" class="admin-select">
+                <option value="">-- All Tracks --</option>
+                <option value="Track 1: Human Safety, Rights & Empowerment">Track 1: Human Safety (0)</option>
+                <option value="Track 2: Health, Education & Digital Innovation">Track 2: Health/Education (0)</option>
+                <option value="Track 3: Sustainability & Smart Communities">Track 3: Sustainability (0)</option>
+              </select>
+
+              <select name="status_filter" class="admin-select">
+                <option value="">-- All Statuses --</option>
+                <option value="submitted">Submitted</option>
+                <option value="under_review">Under Review</option>
+                <option value="shortlisted_finalist">Shortlisted Finalist</option>
+                <option value="waitlist">Waitlist</option>
+                <option value="rejected">Rejected</option>
+              </select>
+
+              <select name="date_range" class="admin-select" title="Filter by registration period (IST)">
+                <option value="">-- All Dates --</option>
+                <option value="today">Today (IST)</option>
+                <option value="yesterday">Yesterday (IST)</option>
+                <option value="last7days">Last 7 Days</option>
+              </select>
+
+              <input type="date" name="reg_date" class="admin-date-input" value="" title="Filter by specific registration date (IST)">
+
+              <select name="sort_order" class="admin-select" title="Sort registrations by timestamp">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+              </select>
+
+              <button type="submit" class="btn-cyber-outline" style="padding:8px 16px; font-size:12px;">
+                Filter
+              </button>
+
+              <a href="/admin" id="btn-clear-filters" class="btn-cyber-outline" style="padding:8px 14px; font-size:12px; color:var(--term-steel); display:none;">
+                Clear
+              </a>
+
+              <div style="margin-left:auto;">
+                <button type="button" class="btn-cyber-outline" style="padding:8px 16px; font-size:12px; color:var(--term-cyan); border-color:rgba(0,210,255,0.4);" onclick="openAuditHistoryModal()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                  <span id="audit-history-btn-label">View Edit History (0)</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- REGISTRATIONS DATA TABLE -->
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Team Code</th>
+                  <th>Team Name</th>
+                  <th>Track</th>
+                  <th>Leader Details</th>
+                  <th>College</th>
+                  <th>Team Size</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th>Registered (IST)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-registrations-tbody">
+                <tr>
+                  <td colspan="11" style="text-align:center; padding:40px; color:var(--term-steel);">
+                    Loading registrations...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- TEAM DETAILS MODAL -->
+      <div class="modal-backdrop" id="dossier-modal">
+        <div class="modal-window">
+          <div class="modal-header">
+            <h3 style="color:#fff; font-size:18px;">
+              <span style="color:var(--term-red);">Team Details:</span> <span id="dos-team-code">-</span>
+            </h3>
+            <button type="button" class="btn-close-modal" id="btn-close-dossier">&times;</button>
+          </div>
+
+          <div style="margin-bottom:20px;">
+            <h2 id="dos-team-name" style="font-size:24px; color:#fff; margin-bottom:4px;">-</h2>
+            <div id="dos-track" style="color:var(--term-red); font-family:var(--font-tactical); font-size:13px;">-</div>
+            <div style="display:flex; flex-wrap:wrap; gap:16px; margin-top:8px; font-family:var(--font-tactical); font-size:11.5px; color:var(--term-steel);">
+              <span>REGISTERED: <strong id="dos-registered-at" style="color:var(--term-cyan);">-</strong></span>
+              <span>LAST UPDATED: <strong id="dos-updated-at" style="color:var(--term-chrome);">-</strong></span>
+            </div>
+          </div>
+
+          <!-- Proposed Idea Details -->
+          <div class="hud-panel" style="background:rgba(8,10,14,0.7); margin-bottom:20px; padding:16px;">
+            <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-cyan); display:block; margin-bottom:4px;">IDEA TITLE</span>
+            <h4 id="dos-project-title" style="color:#fff; font-size:15px; margin-bottom:10px;">-</h4>
+            
+            <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-steel); display:block; margin-bottom:4px;">SUMMARY</span>
+            <p id="dos-project-synopsis" style="color:var(--term-steel); font-size:13px; line-height:1.6; margin-bottom:12px; white-space:pre-wrap;">-</p>
+
+            <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-steel); display:block; margin-bottom:4px;">DETAILED DESCRIPTION</span>
+            <div id="dos-idea-description" style="color:var(--term-steel); font-size:13px; line-height:1.6; max-height:160px; overflow-y:auto; background:rgba(0,0,0,0.3); padding:10px; border-radius:3px; white-space:pre-wrap; margin-bottom:12px;">-</div>
+
+            <div id="dos-ppt-box" style="display:flex; align-items:center; gap:8px; font-family:var(--font-tactical); font-size:12px; color:var(--term-cyan);">
+              <span>PRESENTATION (PPT):</span>
+              <span id="dos-ppt-filename" style="color:#fff;">None</span>
+              <a id="dos-ppt-download" href="#" download style="color:var(--term-red); text-decoration:underline; display:none; margin-left:8px;">Download PPT File</a>
+            </div>
+          </div>
+
+          <!-- Leader & Payment -->
+          <div class="modal-grid-duo">
+            <div class="hud-panel" style="padding:16px;">
+              <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-red); display:block; margin-bottom:4px;">TEAM LEADER</span>
+              <strong id="dos-leader-name" style="color:#fff; font-size:15px; display:block;">-</strong>
+              <div id="dos-leader-email" style="color:var(--term-steel);">-</div>
+              <div id="dos-leader-phone" style="color:var(--term-steel);">-</div>
+              <div id="dos-leader-college" style="color:var(--term-chrome); margin-top:4px;">-</div>
+              <div id="dos-leader-dept" style="color:var(--term-steel); font-size:12px;">-</div>
+            </div>
+
+            <div class="hud-panel" style="padding:16px;">
+              <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-red); display:block; margin-bottom:4px;">PAYMENT DETAILS</span>
+              <div>PAYMENT STATUS: <span id="dos-payment-status" class="status-badge paid" style="font-size:10px;">-</span></div>
+              <div style="margin-top:6px; color:var(--term-steel);">UTR / TRANSACTION ID: <code id="dos-payment-id" style="color:var(--term-chrome); font-size:11px;">-</code></div>
+              <div style="margin-top:4px; color:var(--term-steel);">ORDER ID: <code id="dos-order-id" style="color:var(--term-chrome); font-size:11px;">-</code></div>
+              <div style="margin-top:4px; color:var(--term-steel);">PAYMENT TIME: <code id="dos-payment-timestamp" style="color:var(--term-cyan); font-size:11px;">-</code></div>
+              <div id="dos-screenshot-container" style="margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.1);">
+                <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-steel);">PAYMENT SCREENSHOT:</span>
+                <a id="dos-screenshot-link" href="#" target="_blank" rel="noopener noreferrer" style="color:#00e676; text-decoration:underline; font-size:12px; margin-left:6px; display:none; font-weight:bold;">
+                  View Screenshot &#8599;
+                </a>
+                <span id="dos-screenshot-none" style="color:var(--term-steel); font-size:11px; margin-left:4px;">None attached</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Members Table -->
+          <h4 style="font-size:14px; color:#fff; font-family:var(--font-tactical); margin-bottom:10px;">
+            TEAM MEMBERS
+          </h4>
+          <div class="table-responsive" style="margin-bottom:24px;">
+            <table class="admin-table" style="font-size:12px;">
+              <thead>
+                <tr>
+                  <th>Member #</th>
+                  <th>Name</th>
+                  <th>Contact</th>
+                  <th>Degree, Dept &amp; Year</th>
+                </tr>
+              </thead>
+              <tbody id="dos-members-tbody">
+                <!-- Populated via admin.js -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Status Change Form -->
+          <div style="background:rgba(14,18,26,0.9); border:1px solid var(--term-border); padding:18px; border-radius:4px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <label style="font-family:var(--font-tactical); font-size:11px; color:var(--term-steel); display:block; margin-bottom:4px;">UPDATE STATUS:</label>
+              <select id="dos-status-select" class="admin-select" style="min-width:200px;">
+                <option value="submitted">Submitted</option>
+                <option value="under_review">Under Review</option>
+                <option value="shortlisted_finalist">Shortlisted Finalist (Top 30)</option>
+                <option value="waitlist">Waitlist</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+
+            <div style="display:flex; gap:10px; align-items:center;">
+              <button type="button" class="btn-admin-delete" id="btn-delete-dossier" style="padding:10px 16px; font-size:12px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                Delete Team
+              </button>
+              <button type="button" class="btn-terminator" id="btn-save-dossier-status" style="padding:10px 20px; font-size:12px;">
+                Save Status
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= EDIT TEAM MODAL ================= -->
+      <div class="modal-backdrop" id="edit-modal">
+        <div class="modal-window" style="max-width:880px;">
+          <div class="modal-header">
+            <h3 style="color:#fff; font-size:18px;">
+              <span style="color:var(--term-cyan);">Edit Team Details:</span> <span id="edit-team-code-title">-</span>
+            </h3>
+            <button type="button" class="btn-close-modal" onclick="closeEditModal()">&times;</button>
+          </div>
+
+          <form id="edit-participant-form" onsubmit="return false;">
+            <div class="hud-panel" style="padding:16px; margin-bottom:18px;">
+              <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-red); display:block; margin-bottom:10px;">
+                1. Team &amp; Track Details
+              </span>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;">
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Team Name *</label>
+                  <input type="text" id="edit-team-name" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">College / Institution *</label>
+                  <input type="text" id="edit-college-name" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" required>
+                </div>
+                <div class="form-group" style="grid-column:1 / -1;">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Operational Track *</label>
+                  <select id="edit-track" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" required>
+                    <option value="Track 1: Human Safety, Rights & Empowerment">Track 1: Human Safety, Rights &amp; Empowerment</option>
+                    <option value="Track 2: Health, Education & Digital Innovation">Track 2: Health, Education &amp; Digital Innovation</option>
+                    <option value="Track 3: Sustainability & Smart Communities">Track 3: Sustainability &amp; Smart Communities</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-panel" style="padding:16px; margin-bottom:18px;">
+              <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-red); display:block; margin-bottom:10px;">
+                2. Team Leader Details
+              </span>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Leader Full Name *</label>
+                  <input type="text" id="edit-leader-name" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Leader Phone *</label>
+                  <input type="tel" id="edit-leader-phone" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Leader Email *</label>
+                  <input type="email" id="edit-leader-email" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Degree</label>
+                  <select id="edit-leader-degree" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+                    <option value="">-- Select Degree --</option>
+                    <option value="B.E / B.Tech">B.E / B.Tech</option>
+                    <option value="B.Sc">B.Sc</option>
+                    <option value="BCA">BCA</option>
+                    <option value="B.Com">B.Com</option>
+                    <option value="BBA">BBA</option>
+                    <option value="B.A">B.A</option>
+                    <option value="M.E / M.Tech">M.E / M.Tech</option>
+                    <option value="MCA">MCA</option>
+                    <option value="M.Sc">M.Sc</option>
+                    <option value="MBA">MBA</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Year of Study</label>
+                  <select id="edit-leader-year" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+                    <option value="1st Year">1st Year</option>
+                    <option value="2nd Year">2nd Year</option>
+                    <option value="3rd Year">3rd Year</option>
+                    <option value="4th Year">4th Year</option>
+                    <option value="PG / Masters">PG / Masters</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Gender</label>
+                  <select id="edit-leader-gender" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+                    <option value="">-- Select Gender --</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Department</label>
+                  <input type="text" id="edit-leader-dept" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Student ID / Roll No</label>
+                  <input type="text" id="edit-leader-id" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-panel" style="padding:16px; margin-bottom:18px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-red);">
+                  3. Team Members
+                </span>
+                <button type="button" class="btn-cyber-outline" onclick="addEditMember()" style="padding:4px 12px; font-size:11px; color:var(--term-cyan); border-color:var(--term-cyan);">
+                  + Add Member
+                </button>
+              </div>
+              <div id="edit-members-container"></div>
+            </div>
+
+            <div class="hud-panel" style="padding:16px; margin-bottom:18px;">
+              <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-cyan); display:block; margin-bottom:10px;">
+                4. Idea &amp; PPT Presentation
+              </span>
+              <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Idea Title</label>
+                <input type="text" id="edit-idea-title" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" maxlength="100">
+              </div>
+              <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Summary</label>
+                <textarea id="edit-idea-summary" class="form-control" rows="3" style="font-size:12px; width:100%; box-sizing:border-box;" maxlength="10000"></textarea>
+              </div>
+              <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Detailed Description</label>
+                <textarea id="edit-idea-description" class="form-control" rows="5" style="font-size:12px; width:100%; box-sizing:border-box;" maxlength="50000"></textarea>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">PPT File Name</label>
+                  <input type="text" id="edit-ppt-filename" class="form-control" style="font-size:12px; width:100%; box-sizing:border-box;">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">
+                    PPT Link / Google Drive Link
+                    <a id="edit-ppt-test-link" href="#" target="_blank" rel="noopener noreferrer" style="margin-left:8px; color:var(--term-cyan); text-decoration:underline; font-size:10px; display:none;">Open URL &#8599;</a>
+                  </label>
+                  <input type="text" id="edit-ppt-path" class="form-control" style="font-size:12px; width:100%; box-sizing:border-box;" placeholder="https://drive.google.com/...">
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-panel" style="padding:16px; margin-bottom:20px;">
+              <span style="font-family:var(--font-tactical); font-size:11px; color:var(--term-red); display:block; margin-bottom:10px;">
+                5. Status &amp; Payment Details
+              </span>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Status</label>
+                  <select id="edit-status" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+                    <option value="submitted">Submitted</option>
+                    <option value="under_review">Under Review</option>
+                    <option value="shortlisted_finalist">Shortlisted Finalist (Top 30)</option>
+                    <option value="waitlist">Waitlist</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Payment Status</label>
+                  <select id="edit-payment-status" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;">
+                    <option value="free">Free (Round 1)</option>
+                    <option value="paid">Paid</option>
+                    <option value="pending">Pending</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Amount Paid (&#8377;)</label>
+                  <input type="number" id="edit-amount-paid" class="form-control" style="font-size:13px; width:100%; box-sizing:border-box;" value="0">
+                </div>
+                <div class="form-group" style="grid-column:1 / -1;">
+                  <label class="form-label" style="font-size:11px; color:var(--term-steel); margin-bottom:4px; display:block;">Notes</label>
+                  <input type="text" id="edit-admin-notes" class="form-control" style="font-size:12px; width:100%; box-sizing:border-box;" placeholder="Optional comments or notes...">
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:12px; align-items:center;">
+              <button type="button" class="btn-cyber-outline" onclick="closeEditModal()" style="padding:10px 20px; font-size:12px;">
+                Cancel
+              </button>
+              <button type="button" class="btn-terminator" id="btn-save-edit" onclick="saveParticipantEdit()" style="padding:10px 24px; font-size:12px;">
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ================= EDIT HISTORY MODAL ================= -->
+      <div class="modal-backdrop" id="audit-modal">
+        <div class="modal-window" style="max-width:940px;">
+          <div class="modal-header">
+            <div>
+              <h3 style="color:#fff; font-size:18px; margin-bottom:4px;">
+                <span style="color:var(--term-cyan);">Edit History:</span> Review Changes &amp; Undo
+              </h3>
+              <p style="color:var(--term-steel); font-size:12px; margin:0;">
+                This log tracks every change made to team details with date, time, and exact field updates. You can undo any change if needed.
+              </p>
+            </div>
+            <button type="button" class="btn-close-modal" onclick="closeAuditModal()">&times;</button>
+          </div>
+
+          <div class="table-responsive" style="max-height:540px; overflow-y:auto; margin-bottom:16px;">
+            <table class="admin-table" style="font-size:12px;">
+              <thead>
+                <tr>
+                  <th>Log #</th>
+                  <th>Date &amp; Time (IST)</th>
+                  <th>Team</th>
+                  <th>Action</th>
+                  <th>Changes Made</th>
+                  <th style="text-align:center;">Undo</th>
+                </tr>
+              </thead>
+              <tbody id="audit-logs-tbody"></tbody>
+            </table>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="button" class="btn-cyber-outline" onclick="closeAuditModal()" style="padding:8px 20px; font-size:12px;">
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="term-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <div class="footer-brand-header">
+              <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Logo" class="footer-brand-logo">
+              <div class="footer-brand-text">
+                <div class="term-brand-name">ANTROTHON<span>'27</span></div>
+                <p class="tagline-mono footer-tagline">"THINK HUMAN. INNOVATE FOR SOCIETY."</p>
+              </div>
+            </div>
+            <p class="footer-brand-desc">
+              A 24-hour National level inter-college hackathon empowering students to engineer responsible, human-centered technological solutions.
+            </p>
+            <div class="footer-social-wrap">
+              <a href="https://www.instagram.com/antrothon.pcas/" target="_blank" rel="noopener noreferrer" class="footer-instagram-link">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                </svg>
+                <span>antrothon.pcas</span>
+              </a>
+            </div>
+          </div>
+          <div>
+            <h5 style="color:#fff; margin-bottom:16px;">Direct Commands</h5>
+            <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:14px;">
+              <li><a href="/#tracks" style="color:var(--term-steel); text-decoration:none;">Thematic Tracks</a></li>
+              <li><a href="/download/idea-template" download style="color:var(--term-cyan); text-decoration:none;">Download PPT Template</a></li>
+              <li><a href="/register" style="color:var(--term-steel); text-decoration:none;">Team Registration</a></li>
+            </ul>
+          </div>
+          <div>
+            <h5 style="color:#fff; margin-bottom:14px;">Organized By</h5>
+            <div class="footer-organizer-logos">
+              <img src="/static/img/patrician_logo.png" alt="Patrician College Logo" style="width:46px; height:46px; object-fit:contain; filter:drop-shadow(0 0 8px rgba(255,208,0,0.4)); flex-shrink:0;">
+              <div style="background:#ffffff; padding:3px 8px; border-radius:4px; display:inline-flex; align-items:center; box-shadow:0 0 10px rgba(255,255,255,0.25); flex-shrink:0;">
+                <img src="/static/img/iic_logo.png" alt="Institution's Innovation Council" style="height:30px; width:auto; display:block;">
+              </div>
+            </div>
+            <p style="font-size:14px; color:var(--term-steel); margin-bottom:6px;">
+              <strong>Patrician Institution Innovation Council (PIIC)</strong><br>
+              Patrician College of Arts and Science<br>
+              Canal Bank Road, Gandhi Nagar, Adyar, Chennai - 600020
+            </p>
+            <p style="font-size:13px; color:var(--term-red); font-family:var(--font-tactical); margin-top:8px;">
+              <a href="mailto:iicpatrician@patriciancollege.ac.in" style="color:var(--term-red);">iicpatrician@patriciancollege.ac.in</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="footer-copy">
+          <div>
+            &copy; 2026–2027 Patrician Institution's Innovation Council. All Rights Reserved.
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <audio id="term-bgm" src="/static/audio/bgm.mp3" loop preload="auto" style="display:none;"></audio>
+
+  <script src="/static/js/runtime-config.js?v=1"></script>
+  <script src="/static/js/api.js?v=1"></script>
+  <script src="/static/js/terminator.js?v=25"></script>
+  <script src="/static/js/admin.js?v=31"></script>
+</body>
+</html>

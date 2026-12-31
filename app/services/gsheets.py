@@ -487,10 +487,18 @@ class GoogleSheetsService:
         return "", sheet_id, tab_name, shortlisted_tab
 
     def _get_bridge_meta(self) -> Dict[str, str]:
-        site_url = (os.getenv("SITE_URL", "").strip() or settings.SITE_URL or "https://antrothon.vercel.app").rstrip("/")
+        backend_url = (
+            os.getenv("BACKEND_URL", "").strip()
+            or os.getenv("RENDER_EXTERNAL_URL", "").strip()
+            or settings.BACKEND_URL
+            or os.getenv("SITE_URL", "").strip()
+            or settings.SITE_URL
+        ).rstrip("/")
         meta = {"syncSecret": get_sheets_sync_secret()}
-        if site_url.startswith("https://") or (site_url.startswith("http://") and "localhost" not in site_url and "127.0.0.1" not in site_url):
-            meta["syncWebhookUrl"] = f"{site_url}/api/sheets/webhook"
+        if backend_url.startswith("https://") or (
+            backend_url.startswith("http://") and "localhost" not in backend_url and "127.0.0.1" not in backend_url
+        ):
+            meta["syncWebhookUrl"] = f"{backend_url}/api/sheets/webhook"
         return meta
 
     def _get_service_account_token(self) -> Optional[str]:

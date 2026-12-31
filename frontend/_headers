@@ -1,0 +1,5 @@
+/static/js/runtime-config.js
+  Cache-Control: no-store, max-age=0
+
+/static/downloads/*
+  Content-Disposition: attachment

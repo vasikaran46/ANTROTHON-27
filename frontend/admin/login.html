@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login — ANTROTHON'27</title>
+  <meta name="description" content="Admin Portal Login — ANTROTHON'27 Hackathon Platform.">
+  <meta name="theme-color" content="#ffd000">
+
+  <link rel="icon" type="image/png" href="/static/img/logo.png?v=5">
+  <link rel="apple-touch-icon" href="/static/img/logo.png?v=5">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/static/css/terminator.css?v=25">
+  <link rel="stylesheet" href="/static/css/components.css?v=29">
+  <link rel="stylesheet" href="/static/css/admin.css?v=8">
+</head>
+<body data-countdown-target="2027-01-17T23:59:59">
+
+  <div class="crt-overlay"></div>
+  <div class="cyber-grid"></div>
+  <div class="red-vignette"></div>
+
+  <!-- Top HUD Telemetry Status Bar -->
+  <header class="hud-bar" id="hud-top-bar">
+    <div class="hud-telemetry-item">
+      <span class="pulse-led"></span>
+      <span class="mono-tag">
+        <span class="hud-status-full">SYS.STATUS: ARMED // DEFENSE GRID ACTIVE</span>
+        <span class="hud-status-short">SYS.STATUS: ARMED</span>
+      </span>
+    </div>
+    <div class="hud-telemetry-item">
+      <span class="mono-tag" id="hud-live-clock">T-SYS: --:--:-- IST</span>
+      <span class="mono-tag" id="hud-live-location" style="color:var(--term-yellow, #ffd000);">[LOC: 13.0067° N, 80.2570° E]</span>
+    </div>
+    <div class="hud-telemetry-item">
+      <button type="button" class="btn-sound-toggle" id="term-sound-toggle" title="Toggle Background Music & Tactical Audio (Mute / Unmute)">
+        <svg class="audio-icon audio-icon-unmuted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg class="audio-icon audio-icon-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <span class="sound-state-text">HUD AUDIO: OFF</span>
+      </button>
+    </div>
+  </header>
+  <script>
+    (function(){
+      var h = document.getElementById('hud-top-bar');
+      if (h) {
+        document.documentElement.style.setProperty('--hud-height', h.offsetHeight + 'px');
+      }
+    })();
+  </script>
+
+  <div class="content-wrapper">
+    <!-- Main Navigation Bar -->
+    <nav class="term-navbar">
+      <a href="/" class="term-logo-wrapper">
+        <div class="nav-inst-group" style="display:inline-flex; align-items:center; gap:8px;">
+          <img src="/static/img/patrician_logo.png" alt="Patrician College" style="width:30px; height:30px; object-fit:contain; filter:drop-shadow(0 0 6px rgba(255,208,0,0.4)); flex-shrink:0;">
+          <div style="background:#ffffff; border-radius:3px; padding:2px 5px; display:inline-flex; align-items:center; flex-shrink:0;">
+            <img src="/static/img/iic_logo.png" alt="IIC Logo" style="height:18px; width:auto; display:block;">
+          </div>
+        </div>
+        <div class="term-emblem">
+          <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Emblem">
+        </div>
+        <div>
+          <div class="term-brand-name">ANTROTHON<span>'27</span></div>
+          <div class="term-brand-sub">PATRICIAN COLLEGE OF ARTS AND SCIENCE</div>
+        </div>
+      </a>
+
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" aria-label="Toggle navigation">
+        <svg class="icon-hamburger" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+        <svg class="icon-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <ul class="term-nav-links" id="term-nav-links">
+        <li><a href="/#about" class="term-nav-link">About</a></li>
+        <li><a href="/#tracks" class="term-nav-link">Tracks</a></li>
+        <li><a href="/#timeline" class="term-nav-link">Timeline</a></li>
+        <li><a href="/#fees" class="term-nav-link">Fees &amp; Rules</a></li>
+        <li><a href="/#team" class="term-nav-link">Organizing Team</a></li>
+        <li><a href="/#faq" class="term-nav-link">FAQ</a></li>
+        <li><a href="/download/idea-template" class="term-nav-link" download style="color:var(--term-cyan); font-weight:600;">PPT Template</a></li>
+        <li>
+          <a href="/register" class="btn-terminator" style="padding: 8px 18px; font-size: 11px;">
+            <span>REGISTER TEAM</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+
+    <main>
+      <div class="admin-login-wrapper">
+        <div class="admin-login-box">
+          <div class="hud-corner hud-corner-tl"></div>
+          <div class="hud-corner hud-corner-tr"></div>
+          <div class="hud-corner hud-corner-bl"></div>
+          <div class="hud-corner hud-corner-br"></div>
+
+          <div style="text-align:center; margin-bottom:28px;">
+            <div style="display:flex; justify-content:center; align-items:center; gap:14px; margin:0 auto 16px; flex-wrap:wrap;">
+              <img src="/static/img/patrician_logo.png" alt="Patrician College Logo" style="width:50px; height:50px; object-fit:contain; filter:drop-shadow(0 0 10px rgba(255,208,0,0.35)); flex-shrink:0;" title="Patrician College of Arts and Science">
+              <div style="background:#ffffff; padding:4px 8px; border-radius:4px; display:inline-flex; align-items:center; box-shadow:0 0 10px rgba(255,255,255,0.25); flex-shrink:0;" title="Institution's Innovation Council (Ministry of Education Initiative)">
+                <img src="/static/img/iic_logo.png" alt="Institution's Innovation Council" style="height:28px; width:auto; display:block;">
+              </div>
+              <div style="width:76px; height:76px; flex-shrink:0;">
+                <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Logo" style="width:100%; height:100%; object-fit:contain; display:block; filter:drop-shadow(0 0 16px rgba(255,208,0,0.5));">
+              </div>
+            </div>
+            <span class="mono-tag" style="color:var(--term-red); font-size:12px;">Patrician Institution's Innovation Council (PIIC)</span>
+            <h2 style="font-size:22px; color:#fff; margin-top:4px;">Admin Login</h2>
+          </div>
+
+          <div id="admin-login-error" style="display:none; background:rgba(255,208,0,0.15); border:1px solid var(--term-red); color:var(--term-red); padding:10px 14px; border-radius:4px; font-family:var(--font-tactical); font-size:13px; margin-bottom:20px; text-align:center; width:100%; box-sizing:border-box;">
+          </div>
+
+          <form id="admin-login-form">
+            <div class="form-group">
+              <label class="form-label" for="username">Username</label>
+              <input type="text" id="username" name="username" class="form-control" placeholder="Enter username" required autofocus>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="password">Password</label>
+              <input type="password" id="password" name="password" class="form-control" placeholder="Enter password" required>
+            </div>
+
+            <button type="submit" id="btn-admin-login-submit" class="btn-terminator" style="width:100%; padding:14px;">
+              <span>Log In</span>
+            </button>
+          </form>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="term-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <div class="footer-brand-header">
+              <img src="/static/img/logo.png?v=5" alt="ANTROTHON'27 Logo" class="footer-brand-logo">
+              <div class="footer-brand-text">
+                <div class="term-brand-name">ANTROTHON<span>'27</span></div>
+                <p class="tagline-mono footer-tagline">"THINK HUMAN. INNOVATE FOR SOCIETY."</p>
+              </div>
+            </div>
+            <p class="footer-brand-desc">
+              A 24-hour National level inter-college hackathon empowering students to engineer responsible, human-centered technological solutions.
+            </p>
+            <div class="footer-social-wrap">
+              <a href="https://www.instagram.com/antrothon.pcas/" target="_blank" rel="noopener noreferrer" class="footer-instagram-link">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                </svg>
+                <span>antrothon.pcas</span>
+              </a>
+            </div>
+          </div>
+          <div>
+            <h5 style="color:#fff; margin-bottom:16px;">Direct Commands</h5>
+            <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:14px;">
+              <li><a href="/#tracks" style="color:var(--term-steel); text-decoration:none;">Thematic Tracks</a></li>
+              <li><a href="/download/idea-template" download style="color:var(--term-cyan); text-decoration:none;">Download PPT Template</a></li>
+              <li><a href="/register" style="color:var(--term-steel); text-decoration:none;">Team Registration</a></li>
+            </ul>
+          </div>
+          <div>
+            <h5 style="color:#fff; margin-bottom:14px;">Organized By</h5>
+            <div class="footer-organizer-logos">
+              <img src="/static/img/patrician_logo.png" alt="Patrician College Logo" style="width:46px; height:46px; object-fit:contain; filter:drop-shadow(0 0 8px rgba(255,208,0,0.4)); flex-shrink:0;">
+              <div style="background:#ffffff; padding:3px 8px; border-radius:4px; display:inline-flex; align-items:center; box-shadow:0 0 10px rgba(255,255,255,0.25); flex-shrink:0;">
+                <img src="/static/img/iic_logo.png" alt="Institution's Innovation Council" style="height:30px; width:auto; display:block;">
+              </div>
+            </div>
+            <p style="font-size:14px; color:var(--term-steel); margin-bottom:6px;">
+              <strong>Patrician Institution Innovation Council (PIIC)</strong><br>
+              Patrician College of Arts and Science<br>
+              Canal Bank Road, Gandhi Nagar, Adyar, Chennai - 600020
+            </p>
+            <p style="font-size:13px; color:var(--term-red); font-family:var(--font-tactical); margin-top:8px;">
+              <a href="mailto:iicpatrician@patriciancollege.ac.in" style="color:var(--term-red);">iicpatrician@patriciancollege.ac.in</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="footer-copy">
+          <div>
+            &copy; 2026–2027 Patrician Institution's Innovation Council. All Rights Reserved.
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <audio id="term-bgm" src="/static/audio/bgm.mp3" loop preload="auto" style="display:none;"></audio>
+
+  <script src="/static/js/runtime-config.js?v=1"></script>
+  <script src="/static/js/api.js?v=1"></script>
+  <script src="/static/js/terminator.js?v=25"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const form = document.getElementById('admin-login-form');
+      const errorBox = document.getElementById('admin-login-error');
+      const submitBtn = document.getElementById('btn-admin-login-submit');
+
+      if (!form) return;
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (errorBox) errorBox.style.display = 'none';
+
+        const username = document.getElementById('username')?.value.trim() || '';
+        const password = document.getElementById('password')?.value || '';
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<span>Signing In...</span>';
+        }
+
+        try {
+          const res = await window.AntrothonAPI.fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+
+          const data = await res.json();
+          if (res.ok && data.success && data.token) {
+            window.AntrothonAPI.setAdminToken(data.token);
+            window.location.href = '/admin';
+            return;
+          }
+
+          if (errorBox) {
+            errorBox.textContent = data.message || 'Invalid username or password. Please try again.';
+            errorBox.style.display = 'block';
+          }
+        } catch (err) {
+          if (errorBox) {
+            errorBox.textContent = 'Could not reach the Render backend server. If the free server was sleeping, wait 30 seconds and click Log In again.';
+            errorBox.style.display = 'block';
+          }
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span>Log In</span>';
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>

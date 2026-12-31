@@ -1,0 +1,53 @@
+services:
+  - type: web
+    name: antrothon-backend
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: TOTAL_FINALISTS
+        value: "30"
+      - key: REGISTRATION_FEE_INR
+        value: "0"
+      - key: FINALIST_FEE_PER_HEAD_INR
+        value: "350"
+      - key: PAYMENT_MODE
+        value: free
+      - key: REGISTRATION_DEADLINE
+        value: "2027-01-17T23:59:59"
+      - key: FINALIST_ANNOUNCEMENT_DATE
+        value: "2027-01-20T18:00:00"
+      - key: HACKATHON_START_DATE
+        value: "2027-01-27T09:00:00"
+      - key: HACKATHON_END_DATE
+        value: "2027-01-28T09:00:00"
+      - key: FRONTEND_URL
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: SUPABASE_DB_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        sync: false
+      - key: GOOGLE_DRIVE_PAYMENT_FOLDER_ID
+        sync: false
+      - key: GOOGLE_DRIVE_WEBHOOK_URL
+        sync: false
+      - key: GOOGLE_SHEET_ID
+        sync: false
+      - key: SMTP_EMAIL
+        sync: false
+      - key: SMTP_APP_PASSWORD
+        sync: false

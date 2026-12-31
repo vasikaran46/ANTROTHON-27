@@ -40,13 +40,11 @@ Built with a sleek, cinematic **Terminator Cyberdyne HUD** theme:
   - Comprehensive review summary of team credentials, college, track, idea title, abstract, and uploaded presentation file.
   - Direct payment authorization of ₹300 per team via Razorpay or the Sandbox Simulator.
 
-### 3. Payment Integration (Razorpay & Seamless Simulator)
-- **Initial Registration Fee:** ₹300 per team.
-- **Finalist Participation Fee:** ₹350 per head (applicable solely to the 30 shortlisted finalist teams).
-- **Dual-Mode Razorpay Engine:**
-  - When `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are present in `.env`, the system launches the live Razorpay modal.
-  - If keys are not yet configured in `.env`, the system activates a **High-Fidelity Sandbox Simulator** allowing end-to-end testing and database persistence without errors.
-- Generates a **Cyberpunk Digital Boarding Ticket / Confirmation Receipt** upon success (`/confirmation/{team_code}`) with print/save support.
+### 3. Fee Structure & Payment Modes
+- **Round 1 Registration:** **FREE (`₹0`)** online registration + PPT upload (3–4 members per team).
+- **Stage 2 (Shortlisted Finalists):** `₹350` per participant applies exclusively to the **30 Shortlisted Finalist Teams** announced on **20 January 2027**.
+- **Flexible Payment Modes:** Supports **Free Round-1 (`free`)**, **Direct UPI QR (`upi_qr`)**, **Bank Transfer (`bank_transfer`)**, or **Razorpay (`razorpay`)** via `.env` / Render environment variables.
+- Generates a **Cyberpunk Digital Boarding Ticket / Confirmation Receipt** upon success (`/confirmation?code={team_code}` or `/confirmation/{team_code}`) with Track WhatsApp Community links.
 
 ### 4. Cyberdyne Admin Command Portal (`/admin`)
 - Secure authentication (Username: `admin` / Password: `terminator27`).
@@ -146,10 +144,15 @@ SUPABASE_SERVICE_ROLE_KEY=
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
 
-REGISTRATION_FEE_INR=300
+REGISTRATION_FEE_INR=0
+PAYMENT_MODE=free
+TOTAL_FINALISTS=30
 FINALIST_FEE_PER_HEAD_INR=350
 MIN_TEAM_MEMBERS=3
 MAX_TEAM_MEMBERS=4
+
+FRONTEND_URL=https://antrothon.pages.dev
+BACKEND_URL=https://antrothon-backend.onrender.com
 
 REGISTRATION_OPEN_DATE=2026-10-30T00:00:00
 REGISTRATION_DEADLINE=2027-01-17T23:59:59
@@ -203,6 +206,24 @@ Access the application in your browser:
 | `ModuleNotFoundError: No module named 'itsdangerous'` | Missing session serializer dependency. | Run `pip install itsdangerous` (included in `requirements.txt`). |
 | `PSSecurityException: Execution of scripts is disabled on this system` | Windows PowerShell execution policy restriction. | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then activate `venv`. |
 | `ModuleNotFoundError: No module named 'app'` | Running scripts from a subfolder without root directory in Python path. | Both `run_server.py` and `scripts/seed_demo_data.py` now automatically resolve the project root into `sys.path`. |
+
+---
+
+## 🌐 Production Deployment (Backend on Render + Frontend on Cloudflare Pages)
+
+The project is split cleanly so static assets live on Cloudflare's CDN (`frontend/` built via `scripts/build_frontend.py` into `dist/`) while the Python FastAPI API runs continuously on Render (`render.yaml`):
+
+### 1. Deploy Backend on Render (`antrothon-backend`)
+- **Build Command:** `pip install -r requirements.txt`
+- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health Check Path:** `/api/health`
+- Set secrets & URLs in Render Dashboard (`SUPABASE_DB_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SECRET_KEY`, `GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_DRIVE_PAYMENT_FOLDER_ID`, `GOOGLE_DRIVE_WEBHOOK_URL`, `GOOGLE_SHEET_ID`, `SMTP_EMAIL`, `SMTP_APP_PASSWORD`, `FRONTEND_URL`, `BACKEND_URL`).
+
+### 2. Deploy Frontend on Cloudflare Pages
+- **Framework preset:** `None`
+- **Build command:** `python3 scripts/build_frontend.py`
+- **Build output directory:** `dist`
+- **Environment Variable:** `BACKEND_URL=https://<your-render-service>.onrender.com` (injected automatically into `dist/static/js/runtime-config.js`)
 
 ---
 

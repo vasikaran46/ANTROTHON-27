@@ -1,0 +1,15 @@
+/tracks                   /#tracks                                                       301
+/timeline                 /#timeline                                                     301
+/schedule                 /#timeline                                                     301
+/about                    /#about                                                        301
+/fees                     /#fees                                                         301
+/rules                    /#fees                                                         301
+/team                     /#team                                                         301
+/contact                  /#team                                                         301
+/faq                      /#faq                                                          301
+/download/idea-template   /static/downloads/ANTROTHON27_Idea_Presentation_Template.pptx  302
+/confirmation/*           /confirmation.html                                             200
+/invoice/*                /confirmation.html                                             200
+/admin/login              /admin/login.html                                              200
+/admin/                   /admin/dashboard.html                                          200
+/admin                    /admin/dashboard.html                                          200

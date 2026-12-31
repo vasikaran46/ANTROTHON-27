@@ -114,7 +114,43 @@ class Settings:
     GOOGLE_SHEET_ID: str = os.getenv("GOOGLE_SHEET_ID", "").strip()
     GOOGLE_SHEET_TAB_NAME: str = os.getenv("GOOGLE_SHEET_TAB_NAME", "Registrations").strip() or "Registrations"
     GOOGLE_SHORTLISTED_TAB_NAME: str = os.getenv("GOOGLE_SHORTLISTED_TAB_NAME", "Shortlisted Teams").strip() or "Shortlisted Teams"
-    SITE_URL: str = os.getenv("SITE_URL", "https://antrothon.vercel.app").strip().rstrip("/")
+    SITE_URL: str = os.getenv("SITE_URL", "https://antrothon.pages.dev").strip().rstrip("/")
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    BACKEND_URL: str = (
+        os.getenv("BACKEND_URL", "").strip()
+        or os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    ).rstrip("/")
+    CORS_ORIGINS_RAW: str = os.getenv("CORS_ORIGINS", "").strip()
+    CORS_ORIGIN_REGEX: str = os.getenv(
+        "CORS_ORIGIN_REGEX",
+        r"^https://([a-zA-Z0-9-]+\.)*pages\.dev$",
+    ).strip()
+
+    @property
+    def public_frontend_url(self) -> str:
+        return (self.FRONTEND_URL or self.SITE_URL or "https://antrothon.pages.dev").rstrip("/")
+
+    @property
+    def cors_origins(self) -> list:
+        origins = []
+        candidates = [
+            self.FRONTEND_URL,
+            self.SITE_URL,
+            self.BACKEND_URL,
+            "http://localhost:8000",
+            "http://127.0.0.1:8000",
+            "http://localhost:8788",
+            "http://127.0.0.1:8788",
+            "http://localhost:5500",
+            "http://127.0.0.1:5500",
+        ]
+        if self.CORS_ORIGINS_RAW:
+            candidates.extend(x.strip() for x in self.CORS_ORIGINS_RAW.split(","))
+        for item in candidates:
+            clean = (item or "").strip().rstrip("/")
+            if clean and clean not in origins:
+                origins.append(clean)
+        return origins
 
     # Payment Mode, Bank Account & Direct UPI Configuration
     PAYMENT_MODE: str = os.getenv("PAYMENT_MODE", "free").strip().lower()  # "free", "upi_qr", "bank_transfer", or "razorpay"
