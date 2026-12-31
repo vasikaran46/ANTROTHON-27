@@ -223,7 +223,9 @@ The project is split cleanly so static assets live on Cloudflare's CDN (`fronten
 - **Framework preset:** `None`
 - **Build command:** `python3 scripts/build_frontend.py`
 - **Build output directory:** `dist`
-- **Environment Variable:** `BACKEND_URL=https://antrothon.onrender.com` (injected automatically into `dist/static/js/runtime-config.js`)
+- **Environment Variables:**
+  - `BACKEND_URL=https://antrothon.onrender.com` (injected automatically into `dist/static/js/runtime-config.js`)
+  - `SKIP_DEPENDENCY_INSTALL=true` (skips auto-running `npm install` or `pip install -r requirements.txt`, since `scripts/build_frontend.py` uses Python's standard library only)
 
 ---
 
